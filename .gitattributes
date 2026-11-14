@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+# Lockfiles and generated code: collapse in diffs.
+pipeline/uv.lock linguist-generated=true -diff
+web/pnpm-lock.yaml linguist-generated=true -diff
+pipeline/src/clearshot/schema/match.py linguist-generated=true
+web/src/types/match.ts linguist-generated=true
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.ico binary
+*.glb binary
+*.mp4 binary
+*.mov binary
+*.pt binary
+*.pth binary
+*.onnx binary

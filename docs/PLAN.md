@@ -1,0 +1,245 @@
+# Clearshot — Technical Plan
+
+Nov 14, 2026 · @Jonathan
+
+## Overview
+
+v1 turns one fixed-camera video of a badminton match into an interactive 3D court replay with shuttle height, speed, landing spots and footwork heatmaps. It serves two customers: clubs and coaches, who pay the most, and individual players, who bring volume and word of mouth.
+
+- **Clubs and coaches:** clubs and academies, priced per club by video hours with unlimited coach seats, at about $99–399 per month.
+- **Individual players:** recreational and competitive players who want to see their own game, with no fixed commitment: free to start, then pay per match or a low monthly plan.
+- **Input:** a phone on a tripod, 3–4 m high, behind one baseline, filming a busy multi-court gym.
+- **v1 output:** a shareable link to a 3D rally replay, per-shot height, speed and landing spot, plus player footwork trails and heatmaps.
+- **Edge over existing apps:** a true 3D replay (most competitors show 2D), robust in crowded club gyms, and doubles support.
+
+**Not in v1:** shot-type classification (clear, drop, smash), live or real-time analysis, multi-camera setups, and native mobile apps.
+
+### Pricing strategy
+
+A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Each match costs about $0.30–0.50 to process and store for 30 days, so even low prices keep healthy margins.
+
+| Tier | Price (USD) | For | Includes |
+| --- | --- | --- | --- |
+| Free | $0 | Curious players | 2 matches/month, 7-day video, watermarked share links |
+| Pay per match | \~$2–3/match, or 5 for $10 | Occasional players | Full replay, 30-day video, credits never expire |
+| Player | \~$8/month or $60/year | Regular players, 1–2 sessions a week | \~12 matches/month, full stats, progress over time |
+| Club Small | \~$99/month | Small clubs | \~20 video hours/month, unlimited coaches |
+| Club Medium | \~$199/month | Mid-size clubs | \~60 video hours/month, unlimited coaches |
+| Club Large | \~$399/month | Academies, large clubs | \~150 video hours/month, unlimited coaches |
+
+- **Clubs pay by video hours, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge about $2–3 per extra hour or prompt an upgrade; never block uploads mid-season.
+- **One upload, four players:** in doubles, one person pays and all four get the replay, which is the main growth loop.
+- **Club perk:** members of a paying club get Player access free or discounted.
+- **Sell on the web, not through iOS in-app purchases:** Apple's 15–30% cut would erase the Player tier's margin.
+- **Retention:** raw video is deleted after 30 days on base plans (longer archives on higher tiers). With consent in the terms, a curated set of hard-case clips is kept for training, and match JSON (trajectories, pose) is kept forever.
+- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay justifies $8 for regulars.
+
+## System architecture
+
+The browser uploads video straight to storage, a queued GPU job runs the whole pipeline, and only a small JSON file comes back for the 3D viewer.
+
+&#91;embedded content: system architecture · upload to replay\]
+
+The GPU worker is the only expensive part, and it runs only while a match is being processed.
+
+## ML pipeline
+
+Every stage uses a permissively licensed model or your own code, so the whole pipeline can be sold without AGPL or research-license limits.
+
+| Stage | Approach | License | Output |
+| --- | --- | --- | --- |
+| 1. Court calibration | User taps 4 court corners; OpenCV `solvePnP` | Apache 2.0 (OpenCV) | Camera position and angle; 3D-to-pixel projection |
+| 2. Player detection | RTMDet + ByteTrack, filtered by feet inside court bounds + 1–2 m | Apache 2.0 / MIT | Stable IDs for 2–4 on-court players |
+| 3. Pose | RTMPose at 10–15 fps | Apache 2.0 | 17 keypoints per player per frame |
+| 4. Shuttle tracking | TrackNetV3, fine-tuned on your gym footage | MIT | 2D shuttle pixel per frame + confidence |
+| 5. Track cleaning | Continuity, jump rejection, size and speed filters | Your code | Background-court shuttles removed |
+| 6. Hit detection | Shuttle direction changes near a player's racket wrist | Your code | Shot start and end frames, hitter ID |
+| 7. 3D trajectory fit | Gravity + drag simulation, SciPy `least_squares` on 6 unknowns per shot | Your code (clean-room, not MonoTrack's) | 3D path, peak height, speed, landing spot |
+| 8. Stats | Court-plane projection of feet and landings | Your code | Heatmaps, footwork trails, rally summaries |
+
+All outputs merge into one match JSON file, typically a few MB, which the Three.js viewer loads.
+
+**v2:** a shot-type classifier (BST-style transformer on pose + trajectory), trained on user-corrected labels.
+
+## Infrastructure and stack
+
+The stack is serverless wherever possible, so you pay almost nothing while traffic is small.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Frontend | Next.js + React Three Fiber (Three.js) | One codebase for the marketing site, dashboard and 3D viewer |
+| Hosting | Vercel | Free to start, zero ops |
+| Auth + database | Supabase (Postgres) | Auth, row-level security, clubs/players/matches tables |
+| Video storage | Cloudflare R2 | No egress fees; direct browser uploads via presigned URLs |
+| Job queue | Supabase queue or Inngest | Upload triggers a processing job, with retries and status |
+| GPU processing | RunPod Serverless or Modal, Docker image of the pipeline | Per-second billing, scales to zero |
+| Results | Match JSON in R2, metadata in Postgres | Small, cacheable, shareable by link |
+| Payments | Stripe Billing | Club subscriptions, seats, usage caps |
+| Monitoring | Sentry + pipeline logs per job | See which videos fail and why |
+| Labeling | CVAT or Label Studio, self-hosted | Pre-label with TrackNet, then correct |
+| Training | Local RTX 4070, occasional cloud A100 | Free iteration; rent for big runs |
+
+## Build phases and milestones
+
+v1 takes about 6 months part-time, with a go/no-go gate after each phase so you stop early if the idea isn't working.
+
+&#91;embedded content: build phases · 5 phases, 4 gates\]
+
+Phase 0 costs a weekend and decides whether the next five months are worth it.
+
+## Data and labeling plan
+
+Your own gym footage is the moat. It fixes accuracy on amateur video and avoids training a commercial model on broadcast footage you don't own.
+
+1. **Film:** 20–30 sessions across 3–5 gyms, with different lighting, wall colours, camera heights, singles and doubles. Get written consent from every player filmed.
+2. **Pre-label:** run stock TrackNetV3 over the footage to get draft shuttle positions.
+3. **Correct:** fix draft labels in CVAT. Target about 5,000–10,000 corrected frames for v1, weighted toward failure cases such as background shuttles, white walls and motion blur.
+4. **Hold out a test set:** keep 3–5 full sessions from gyms never seen in training. That is your honest accuracy number.
+5. **Loop:** after launch, user corrections in the viewer feed back into training data, with consent in the terms of service.
+
+For the 3D fit, also build a synthetic set: simulate thousands of shots, project them through a fake camera, and confirm the optimizer recovers the true 3D path.
+
+## Cost estimates
+
+Running costs are roughly $50–200 per month at launch. GPU processing is the main variable cost at about $0.20–0.40 per one-hour match. That per-match figure is an estimate to confirm by benchmarking your own pipeline.
+
+| Item | Estimate (USD) | Notes |
+| --- | --- | --- |
+| GPU per match | $0.20–0.40 | 15–30 GPU-minutes on a 24 GB-class serverless GPU at about $0.69/hr ([source](https://gpuperhour.com/blog/serverless-gpu-pricing)) |
+| Video storage | \~$0.015/GB-month | R2; delete raw video after 30–60 days, keep JSON |
+| Hosting, database, auth | $25–75/month | Vercel + Supabase paid tiers |
+| Domain, email, Sentry | $10–30/month |  |
+| Labeling tools | $0 | Self-hosted CVAT |
+| Training | $0–100/month | Local GPU; occasional cloud runs |
+
+At 100 clubs on $99/month with about 30 matches each, revenue is about $9,900/month against roughly $900–1,500 in infrastructure costs.
+
+## First 30 days after validation
+
+The first month sets up the two things that are painful to add later, a benchmark and consent, plus a crude end-to-end pipeline.
+
+**Foundations**
+
+- [ ] Register the business and domain; one GitHub repo with `pipeline/` and `web/` folders.
+- [ ] Write the license register: TrackNet (MIT), RTMDet and RTMPose (Apache 2.0); no Ultralytics or MonoTrack code.
+
+**Benchmark**
+
+- [ ] Pick 10 clips of 1–2 minutes from 2–3 gyms, covering singles, doubles, both camera positions and hard lighting.
+- [ ] Hand-label ground truth: court corners, shuttle pixel per frame, hit frames and hitter, landing spots, player boxes.
+- [ ] Write `bench.py`: runs the pipeline on every clip and prints shuttle detection rate, hit precision and recall, landing error in cm, and player ID switches.
+- [ ] Save each run's scores with the git commit, so every change is compared against the last.
+
+**Consent and footage**
+
+- [ ] Consent form reviewed by a lawyer, signed by everyone filmed (parent or guardian for under-18s).
+- [ ] Sign up 3–5 partner clubs; agree on filming nights.
+- [ ] Filming guide v0: tripod 3–4 m, 1080p at 60 fps, behind the baseline or in the corner gap, all 4 court corners visible.
+
+**Pipeline and infrastructure**
+
+- [ ] Crude end-to-end pipeline: calibration, detection, pose, TrackNet, hits, 3D fit, match JSON.
+- [ ] Self-host CVAT; pre-label with stock TrackNet; fix the hardest clips first.
+- [ ] One Docker image that runs locally and on RunPod Serverless with a test video.
+- [ ] Thin web shell: login, upload to R2, job status, Three.js viewer loading match JSON.
+- [ ] Send a replay to 2–3 coaches every 2 weeks and record their reactions.
+
+## Dev environment and handoff to Claude Code
+
+GPU and pipeline work runs in WSL2 on the Windows desktop (RTX 4070); web work runs on either machine; GitHub keeps both in sync. Setup takes about an afternoon.
+
+**1. Windows desktop (GPU machine)**
+
+- [ ] Install or update the NVIDIA Windows driver (no separate driver inside Linux).
+- [ ] Run `wsl --install` in an admin PowerShell (installs Ubuntu), then restart.
+- [ ] Inside Ubuntu: `sudo apt update && sudo apt install -y build-essential git ffmpeg`; install `uv` (Python), `nvm` + Node LTS, and the GitHub CLI `gh`.
+- [ ] Confirm the GPU: `nvidia-smi`, then CUDA PyTorch reports `torch.cuda.is_available() == True`.
+- [ ] Docker Desktop with the WSL2 backend and GPU support, for testing the RunPod image locally.
+- [ ] Install Claude Code inside WSL2.
+- [ ] Tailscale, so the MacBook can reach the desktop over SSH from anywhere.
+
+**2. MacBook (web work and remote access)**
+
+- [ ] Node LTS, `uv`, `gh`, Claude Code, Tailscale.
+- [ ] VS Code or Cursor with Remote-SSH into the desktop's WSL2 for GPU sessions.
+
+**3. Repo and plan handoff**
+
+- [ ] Create a private GitHub repo `clearshot`; clone into `~/code/clearshot` inside WSL2 (not under `/mnt/c`).
+- [ ] Export this doc (doc name → Export → Markdown) and save it as `docs/PLAN.md`.
+- [ ] Add `CLAUDE.md` at the repo root (below); Claude Code reads it every session.
+- [ ] On day one add `.gitattributes` (`* text=auto eol=lf`), `.gitignore` (`.venv/`, `node_modules/`, `.env`, `*.pt`, `*.pth`, videos, bench outputs) and `.env.example`.
+- [ ] Commit lockfiles (`uv.lock`, `pnpm-lock.yaml`); keep weights and clips in R2 with a download script.
+
+```markdown
+# Clearshot
+
+Badminton match video → 3D rally replay, heatmaps, opponent patterns.
+Full plan: docs/PLAN.md
+
+## Structure
+- pipeline/  Python 3.11, PyTorch (CUDA), ML + physics fit, Docker → RunPod
+- web/       Next.js + TypeScript + React Three Fiber, Vercel
+- shared/    match JSON schema (source of truth for both sides)
+- bench/     benchmark clips + bench.py
+- docs/      plan, license register, filming guide
+
+## Rules
+- Only permissive licenses (MIT/Apache/BSD). No Ultralytics, no MonoTrack code.
+- Log every third-party component in docs/LICENSES.md.
+- GPU work runs in WSL2 on the Windows desktop (RTX 4070).
+- Raw video and model weights never go in git.
+```
+
+**4. First Claude Code sessions, in order**
+
+1. **Scaffold:** “Read CLAUDE.md and docs/PLAN.md. Scaffold pipeline/ (uv project with a CUDA extra), web/ (Next.js + TypeScript), shared/ (draft match JSON schema with generated Python and TypeScript types), bench/, docs/LICENSES.md, .gitattributes, .gitignore and .env.example.”
+2. **Phase 0 script:** “Run stock TrackNetV3 and RTMPose on a video from data/; output an annotated video and a JSON of shuttle and pose per frame.” Film 5–10 minutes at your club first.
+3. **Physics simulator:** “Simulate shuttle flights with gravity and quadratic drag; export trajectories in the match JSON schema.”
+4. **3D viewer:** “In web/, build a React Three Fiber badminton court (13.4 × 6.1 m) that loads match JSON and replays shots with orbit controls and per-shot height and speed.”
+5. **Benchmark harness:** “Build bench/bench.py that runs the pipeline on labeled clips and prints the scorecard, saved per git commit.”
+
+After session 2, check Gate 0 in the build phases: if stock tracking is usable on your footage and coaches want a demo, continue.
+
+## What's missing from planning
+
+The biggest gaps aren't technical. They're customer validation, consent and privacy, and a defined accuracy bar.
+
+**Validation**
+
+- [x] Interview 10 coaches and club owners before building: what they'd pay for and what they use today.
+- [x] Run your own footage through 4–5 competitor apps and record where each fails.
+- [x] Decide the pricing model: per club, per coach seat, or per match processed.
+
+**Legal and privacy**
+
+- [ ] Consent flow for everyone on camera, including minors in junior programs (parental consent). Canada's PIPEDA applies, plus GDPR if you sell in Europe.
+- [ ] Terms of service granting permission to use uploaded video for model training.
+- [ ] Data retention policy and a delete-my-data path.
+- [ ] Check the licenses of every model and the weights you ship, and keep a credits page.
+
+**Product and technical definitions**
+
+- [ ] Accuracy targets that make v1 shippable, for example: shuttle detected in 90%+ of in-play frames, landing spot within 30 cm.
+- [ ] Filming guide for users: camera height, position, resolution, frame rate (60 fps recommended for the shuttle).
+- [ ] Failure UX: what users see when a video can't be processed, and a manual correction tool.
+- [ ] Processing time promise, for example results within 30 minutes of upload.
+- [ ] Large-upload handling: resumable uploads for 2–5 GB phone videos on gym Wi-Fi.
+- [ ] Doubles handling: when 4 players overlap, how player IDs stay stable.
+
+**Business operations**
+
+- [ ] Distribution plan: club partnerships, Badminton Canada and provincial associations, coach referrals.
+- [ ] Support and onboarding: who helps a club set up its first camera.
+- [ ] Analytics on which features coaches actually open.
+
+## Open decisions
+
+| Decision | Options | Leaning |
+| --- | --- | --- |
+| First customer | Coaches and clubs vs individual players | Clubs: higher price, less competition |
+| Singles or doubles first | Singles is easier; doubles is where club players play | Singles for the prototype, doubles before launch |
+| Upload source | Web upload only vs a native recording app | Web upload; phones already record well |
+| GPU provider | RunPod Serverless vs Modal | Benchmark both with one real match |
+| Ultralytics license | Pay vs avoid | Avoid; RTMDet + RTMPose cover it |
+| Market | Canada first vs global | Start local (Toronto clubs) to film and sell in person |

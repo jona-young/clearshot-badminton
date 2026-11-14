@@ -1,0 +1,674 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clearshot.app/schemas/match/0.1.0",
+  "title": "Match",
+  "description": "Output of one processed match video: calibration, players, rallies, shots with fitted 3D trajectories, and court-plane stats. DRAFT: breaking changes allowed until 1.0.0.\n\nCoordinate frame (court frame): metres, right-handed, origin at the centre of the net on the floor. x runs across the court (sideline to sideline, -3.05..3.05), y runs along the court (baseline to baseline, -6.7..6.7, positive y is the far side from the camera), z is up. Times are seconds from the start of the video; frames are 0-based indices into the source video.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "match_id",
+    "created_at",
+    "format",
+    "video",
+    "court",
+    "players",
+    "rallies",
+    "pipeline"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "0.1.0",
+      "description": "Version of this schema the file was written against."
+    },
+    "match_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "format": {
+      "$ref": "#/$defs/MatchFormat"
+    },
+    "video": {
+      "$ref": "#/$defs/VideoInfo"
+    },
+    "court": {
+      "$ref": "#/$defs/Court"
+    },
+    "players": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Player"
+      },
+      "minItems": 1,
+      "maxItems": 4
+    },
+    "rallies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Rally"
+      }
+    },
+    "player_tracks": {
+      "type": "array",
+      "description": "Per-player footwork and pose samples. Optional; omitted in lightweight exports.",
+      "items": {
+        "$ref": "#/$defs/PlayerTrack"
+      }
+    },
+    "shuttle_track": {
+      "type": "array",
+      "description": "Cleaned 2D shuttle detections, one per frame where the shuttle was seen. Optional; used for debugging and correction tools.",
+      "items": {
+        "$ref": "#/$defs/ShuttleDetection"
+      }
+    },
+    "stats": {
+      "$ref": "#/$defs/MatchStats"
+    },
+    "pipeline": {
+      "$ref": "#/$defs/PipelineInfo"
+    }
+  },
+  "$defs": {
+    "MatchFormat": {
+      "type": "string",
+      "enum": [
+        "singles",
+        "doubles"
+      ]
+    },
+    "CourtSide": {
+      "type": "string",
+      "enum": [
+        "near",
+        "far"
+      ],
+      "description": "near = the half of the court closest to the camera (y < 0)."
+    },
+    "Vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "Vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "Confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "VideoInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fps",
+        "width",
+        "height",
+        "frame_count",
+        "duration_s"
+      ],
+      "properties": {
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "source_uri": {
+          "type": "string",
+          "description": "Storage key of the raw video (e.g. an R2 object key). May point to a deleted object after the retention window."
+        }
+      }
+    },
+    "Court": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length_m",
+        "width_m",
+        "calibration"
+      ],
+      "properties": {
+        "length_m": {
+          "type": "number",
+          "default": 13.4
+        },
+        "width_m": {
+          "type": "number",
+          "default": 6.1
+        },
+        "net_height_m": {
+          "type": "number",
+          "default": 1.55,
+          "description": "Net height at the posts."
+        },
+        "calibration": {
+          "$ref": "#/$defs/Calibration"
+        }
+      }
+    },
+    "Calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_corners_px",
+        "camera_matrix",
+        "rvec",
+        "tvec",
+        "camera_position_m",
+        "reprojection_error_px"
+      ],
+      "properties": {
+        "image_corners_px": {
+          "type": "array",
+          "description": "Outer doubles-court corners in pixels, in order: near-left, near-right, far-right, far-left (as seen from the camera).",
+          "items": {
+            "$ref": "#/$defs/Vec2"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "camera_matrix": {
+          "type": "array",
+          "description": "3x3 intrinsic matrix K, row-major.",
+          "items": {
+            "$ref": "#/$defs/Vec3"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "dist_coeffs": {
+          "type": "array",
+          "description": "OpenCV distortion coefficients (k1, k2, p1, p2[, k3...]).",
+          "items": {
+            "type": "number"
+          }
+        },
+        "rvec": {
+          "description": "Rodrigues rotation, court frame to camera frame (OpenCV solvePnP convention).",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec3"
+            }
+          ]
+        },
+        "tvec": {
+          "description": "Translation, court frame to camera frame, metres.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec3"
+            }
+          ]
+        },
+        "camera_position_m": {
+          "description": "Camera centre in the court frame.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec3"
+            }
+          ]
+        },
+        "reprojection_error_px": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "side"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable ID within this match, e.g. \"p1\"."
+        },
+        "side": {
+          "description": "Side at the start of the match.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/CourtSide"
+            }
+          ]
+        },
+        "team": {
+          "$ref": "#/$defs/Team"
+        },
+        "display_name": {
+          "type": "string"
+        }
+      }
+    },
+    "Rally": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "start_frame",
+        "end_frame",
+        "start_s",
+        "end_s",
+        "shots"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "winner_team": {
+          "$ref": "#/$defs/Team"
+        },
+        "shots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Shot"
+          }
+        }
+      }
+    },
+    "Shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "hitter_id",
+        "hit_frame",
+        "hit_s",
+        "end_frame",
+        "end_s",
+        "trajectory"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hitter_id": {
+          "type": "string",
+          "description": "Player.id of the hitter."
+        },
+        "hit_frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hit_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end_frame": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Frame of the next hit or the landing."
+        },
+        "end_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "trajectory": {
+          "$ref": "#/$defs/Trajectory3D"
+        },
+        "peak_height_m": {
+          "type": "number"
+        },
+        "initial_speed_kmh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "landing": {
+          "$ref": "#/$defs/Landing"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "user_corrected": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "Trajectory3D": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "p0_m",
+        "v0_mps",
+        "samples"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/TrajectoryModel"
+        },
+        "p0_m": {
+          "description": "Position at hit_s, court frame.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec3"
+            }
+          ]
+        },
+        "v0_mps": {
+          "description": "Velocity at hit_s, m/s.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec3"
+            }
+          ]
+        },
+        "drag_coeff": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quadratic drag term k in a = g - k|v|v, 1/m."
+        },
+        "samples": {
+          "type": "array",
+          "description": "Densely sampled path for rendering. t is seconds from hit_s.",
+          "items": {
+            "$ref": "#/$defs/TrajectorySample"
+          }
+        },
+        "fit_rmse_px": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reprojection RMSE of the fit against the 2D track."
+        }
+      }
+    },
+    "TrajectorySample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t",
+        "p"
+      ],
+      "properties": {
+        "t": {
+          "type": "number",
+          "minimum": 0
+        },
+        "p": {
+          "$ref": "#/$defs/Vec3"
+        }
+      }
+    },
+    "Landing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "p_m",
+        "in_bounds"
+      ],
+      "properties": {
+        "p_m": {
+          "description": "Landing point (x, y) on the floor, court frame.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec2"
+            }
+          ]
+        },
+        "in_bounds": {
+          "type": "boolean",
+          "description": "Judged against the court lines for the match format."
+        }
+      }
+    },
+    "PlayerTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player_id",
+        "samples"
+      ],
+      "properties": {
+        "player_id": {
+          "type": "string"
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlayerSample"
+          }
+        }
+      }
+    },
+    "PlayerSample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "feet_m"
+      ],
+      "properties": {
+        "frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "feet_m": {
+          "description": "Midpoint between the ankles projected to the floor, court frame.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec2"
+            }
+          ]
+        },
+        "bbox_px": {
+          "type": "array",
+          "description": "x1, y1, x2, y2 in pixels.",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "keypoints_px": {
+          "type": "array",
+          "description": "17 COCO keypoints as [x, y, score].",
+          "items": {
+            "$ref": "#/$defs/Vec3"
+          },
+          "minItems": 17,
+          "maxItems": 17
+        }
+      }
+    },
+    "ShuttleDetection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "p_px",
+        "confidence"
+      ],
+      "properties": {
+        "frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "p_px": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        }
+      }
+    },
+    "MatchStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "heatmaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Heatmap"
+          }
+        }
+      }
+    },
+    "Heatmap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "cell_size_m",
+        "origin_m",
+        "nx",
+        "ny",
+        "values"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/HeatmapKind"
+        },
+        "player_id": {
+          "type": "string",
+          "description": "Omitted for whole-match heatmaps."
+        },
+        "cell_size_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "origin_m": {
+          "description": "Court-frame (x, y) of the corner of cell [0][0].",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Vec2"
+            }
+          ]
+        },
+        "nx": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ny": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "values": {
+          "type": "array",
+          "description": "Row-major, ny rows of nx values. Seconds spent (footwork) or counts (landing).",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "PipelineInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "git_commit": {
+          "type": "string"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelInfo"
+          }
+        },
+        "processing_time_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Team": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B"
+      ],
+      "description": "Doubles partners share a team; in singles each player is their own team."
+    },
+    "TrajectoryModel": {
+      "type": "string",
+      "enum": [
+        "gravity_quadratic_drag"
+      ],
+      "description": "Physics model used for the fit."
+    },
+    "HeatmapKind": {
+      "type": "string",
+      "enum": [
+        "footwork",
+        "landing"
+      ]
+    },
+    "ModelInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "license"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "weights": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

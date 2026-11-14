@@ -1,0 +1,79 @@
+{
+  "schema_version": "0.1.0",
+  "match_id": "example-0001",
+  "created_at": "2026-11-14T00:00:00Z",
+  "format": "singles",
+  "video": { "fps": 60, "width": 1920, "height": 1080, "frame_count": 600, "duration_s": 10 },
+  "court": {
+    "length_m": 13.4,
+    "width_m": 6.1,
+    "net_height_m": 1.55,
+    "calibration": {
+      "image_corners_px": [[310, 1010], [1610, 1010], [1240, 330], [680, 330]],
+      "camera_matrix": [[1500, 0, 960], [0, 1500, 540], [0, 0, 1]],
+      "dist_coeffs": [0, 0, 0, 0, 0],
+      "rvec": [-1.9, 0, 0],
+      "tvec": [0, 2.1, 9.6],
+      "camera_position_m": [0, -9.5, 3.5],
+      "reprojection_error_px": 1.2
+    }
+  },
+  "players": [
+    { "id": "p1", "side": "near", "team": "A" },
+    { "id": "p2", "side": "far", "team": "B" }
+  ],
+  "rallies": [
+    {
+      "id": "r1",
+      "start_frame": 30,
+      "end_frame": 150,
+      "start_s": 0.5,
+      "end_s": 2.5,
+      "winner_team": "A",
+      "shots": [
+        {
+          "id": "r1s1",
+          "hitter_id": "p1",
+          "hit_frame": 30,
+          "hit_s": 0.5,
+          "end_frame": 150,
+          "end_s": 2.5,
+          "trajectory": {
+            "model": "gravity_quadratic_drag",
+            "p0_m": [0.2, -5.5, 1.1],
+            "v0_mps": [0.3, 14.0, 12.0],
+            "drag_coeff": 0.22,
+            "samples": [
+              { "t": 0.0, "p": [0.2, -5.5, 1.1] },
+              { "t": 0.5, "p": [0.33, -0.4, 4.6] },
+              { "t": 1.0, "p": [0.42, 2.6, 5.4] },
+              { "t": 1.5, "p": [0.48, 4.4, 3.6] },
+              { "t": 2.0, "p": [0.52, 5.5, 0.0] }
+            ],
+            "fit_rmse_px": 2.4
+          },
+          "peak_height_m": 5.5,
+          "initial_speed_kmh": 66.4,
+          "landing": { "p_m": [0.52, 5.5], "in_bounds": true },
+          "confidence": 0.8
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "heatmaps": [
+      {
+        "kind": "landing",
+        "cell_size_m": 3.05,
+        "origin_m": [-3.05, -6.7],
+        "nx": 2,
+        "ny": 2,
+        "values": [[0, 0], [0, 1]]
+      }
+    ]
+  },
+  "pipeline": {
+    "version": "0.0.0",
+    "models": [{ "name": "example", "license": "MIT" }]
+  }
+}

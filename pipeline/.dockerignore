@@ -1,0 +1,12 @@
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+tests/
+data/
+weights/
+*.pt
+*.pth
+*.onnx
+*.mp4
+*.mov

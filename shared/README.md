@@ -14,6 +14,7 @@ After editing the schema, regenerate both sides and commit everything together:
 | `web/src/types/match.ts` | json-schema-to-typescript |
 
 `examples/minimal.match.json` is a hand-written valid file; `pipeline/tests/test_schema.py` validates it.
+`examples/simulated.match.json` is a 3-rally synthetic match from the physics simulator, regenerated with `uv run --project pipeline --extra cuda clearshot simulate -o shared/examples/simulated.match.json --rallies 3 --seed 0 --created-at 2026-11-14T00:00:00Z`; also validated by the tests.
 
 Schema conventions:
 - Units are metres, seconds and m/s, with suffixes in names (`_m`, `_s`, `_px`, `_mps`).

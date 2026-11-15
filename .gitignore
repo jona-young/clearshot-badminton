@@ -37,6 +37,8 @@ weights/
 *.avi
 *.MP4
 *.MOV
+*.webm
+*.WEBM
 data/
 
 # Benchmark: clips and run outputs are large; labels/ and scores/ are committed
@@ -48,3 +50,6 @@ bench/outputs/
 Thumbs.db
 .idea/
 *.swp
+
+# Pipeline run outputs (annotated videos, frames.json)
+outputs/

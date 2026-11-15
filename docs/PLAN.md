@@ -243,3 +243,4 @@ The biggest gaps aren't technical. They're customer validation, consent and priv
 | GPU provider | RunPod Serverless vs Modal | Benchmark both with one real match |
 | Ultralytics license | Pay vs avoid | Avoid; RTMDet + RTMPose cover it |
 | Market | Canada first vs global | Start local (Toronto clubs) to film and sell in person |
+| Pose and detector weights for launch | Ship current RTMPose/YOLOX weights (trained partly on research-only datasets) vs COCO-only weights vs retrain on own labelled footage from a clean backbone | Phase 0 uses current weights. Ask the lawyer during the consent-form review; if not cleared, start own labelling in phase 1 (see docs/LICENSES.md) |

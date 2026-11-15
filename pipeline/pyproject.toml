@@ -14,8 +14,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # Pick exactly one: `uv sync --extra cuda` (RTX 4070 / RunPod) or `uv sync --extra cpu` (MacBook, CI).
-cpu = ["torch>=2.13", "torchvision>=0.28"]
-cuda = ["torch>=2.13", "torchvision>=0.28"]
+cpu = ["torch>=2.13", "torchvision>=0.28", "onnxruntime>=1.32"]
+cuda = ["torch>=2.13", "torchvision>=0.28", "onnxruntime-gpu>=1.32"]
 
 [project.scripts]
 clearshot = "clearshot.cli:main"
@@ -60,7 +60,7 @@ explicit = true
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["src/clearshot/schema/match.py"]
+extend-exclude = ["src/clearshot/schema/match.py", "src/clearshot/third_party"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

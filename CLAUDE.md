@@ -15,3 +15,8 @@ Full plan: docs/PLAN.md
 - Log every third-party component in docs/LICENSES.md.
 - GPU work runs in WSL2 on the Windows desktop (RTX 4070).
 - Raw video and model weights never go in git.
+
+## Working style
+- One branch per scoped piece of work (e.g. `phase0`, `web-viewer`); never commit to main directly.
+- Commits are small and single-purpose; don't mix unrelated changes in one commit.
+- Answer questions simply and only within their scope; no unrequested extras.

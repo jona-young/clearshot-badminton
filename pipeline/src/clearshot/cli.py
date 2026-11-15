@@ -1,6 +1,7 @@
 """Command-line entry point. Stages get wired in as they are built."""
 
 import argparse
+import json
 from pathlib import Path
 
 import clearshot
@@ -11,6 +12,15 @@ def main() -> None:
     parser.add_argument("--version", action="version", version=clearshot.__version__)
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("env", help="print torch / CUDA availability")
+
+    sim = sub.add_parser("simulate", help="write a synthetic match JSON (physics simulator)")
+    sim.add_argument("-o", "--out", type=Path, required=True, help="output .match.json path")
+    sim.add_argument("--seed", type=int, default=0)
+    sim.add_argument("--rallies", type=int, default=10)
+    sim.add_argument("--format", choices=["singles", "doubles"], default="singles")
+    sim.add_argument("--fps", type=float, default=60.0)
+    sim.add_argument("--pixel-noise", type=float, default=0.0, help="2D track noise, px (sigma)")
+    sim.add_argument("--created-at", help="fixed ISO timestamp (for reproducible files)")
 
     w = sub.add_parser("weights", help="download + verify model weights into weights/")
     w.add_argument("names", nargs="*", help="archives to fetch (default: all)")
@@ -63,6 +73,23 @@ def main() -> None:
             amp=not args.no_amp,
             render=not args.no_video,
         )
+    elif args.cmd == "simulate":
+        from clearshot.physics.synth import synth_match
+        from clearshot.schema import Match
+
+        match = synth_match(
+            seed=args.seed,
+            n_rallies=args.rallies,
+            fmt=args.format,
+            fps=args.fps,
+            pixel_noise=args.pixel_noise,
+            created_at=args.created_at,
+        )
+        Match.model_validate(match)  # fail loudly if the generator drifts from the schema
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(match, separators=(",", ":")) + "\n")
+        shots = sum(len(r["shots"]) for r in match["rallies"])
+        print(f"wrote {args.out}: {len(match['rallies'])} rallies, {shots} shots")
     else:
         parser.print_help()
 

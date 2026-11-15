@@ -14,6 +14,26 @@ Add a row **before** adding the dependency. Model weights get their own row, sep
 | SciPy | ≥1.14 | BSD-3-Clause | `least_squares` 3D trajectory fit | |
 | OpenCV (`opencv-python-headless`) | ≥4.10 | Apache-2.0 | Video I/O, `solvePnP` calibration | Wheel bundles FFmpeg (LGPL-2.1, dynamically linked); keep it as the unmodified wheel |
 | Pydantic | ≥2.9 | MIT | Match JSON models | |
+| ONNX Runtime (`onnxruntime-gpu` / `onnxruntime`) | ≥1.32 | MIT | Detector + pose inference | GPU build targets CUDA 13; uses the CUDA libs from the torch wheels |
+| flatbuffers | (via ONNX Runtime) | Apache-2.0 | Transitive | |
+| protobuf | (via ONNX Runtime) | BSD-3-Clause | Transitive | |
+
+## Pipeline (Python): vendored code (`pipeline/src/clearshot/third_party/`)
+
+| Component | Upstream commit | License | Use | Notes |
+| --- | --- | --- | --- | --- |
+| TrackNetV3 `model.py` (TrackNet, InpaintNet) | qaz812345/TrackNetV3 @ 6eda442 | MIT (© 2024 qaz812345) | 4. Shuttle tracking | Unmodified; LICENSE kept next to it. Inference loop is our own reimplementation |
+| rtmlib pose pre/post-processing | Tau-J/rtmlib @ 5ea82df | Apache-2.0 | 3. Pose | Modified (changes listed in the file header); LICENSE kept next to it |
+
+## Model weights
+
+Code licence and weights licence are separate questions, and so is the licence of the data the weights were trained on. "Phase 0 only" = fine for internal evaluation, **not cleared to ship** in the product.
+
+| Weights | Source | Weights licence | Training data | Status |
+| --- | --- | --- | --- | --- |
+| TrackNetV3 `TrackNet_best.pt`, `InpaintNet_best.pt` | TrackNetV3 README (Google Drive), sha256 in `clearshot/weights.py` | MIT: the repo LICENSE explicitly covers "pretrained model checkpoints" | Shuttlecock Trajectory Dataset (TrackNetV2 / NYCU); dataset terms **not verified** | OK for Phase 0. Before launch: verify dataset terms (we fine-tune from these, so the question carries over) |
+| YOLOX-m HumanArt person detector (`yolox_m_8xb8-300e_humanart`) | download.openmmlab.com (rtmlib default) | OpenMMLab releases checkpoints under Apache-2.0 (not stated per-file) | COCO + Human-Art; Human-Art terms **not verified** | Phase 0 only. Replace with RTMDet trained on cleared data, or verify |
+| RTMPose-m body7 (`rtmpose-m_simcc-body7_pt-body7_420e-256x192`) | download.openmmlab.com (rtmlib default) | Apache-2.0 per MMPose (not stated per-file) | AI Challenger, COCO, CrowdPose, MPII, sub-JHMDB, Halpe, PoseTrack18. rtmlib's maintainer says they have not checked these for commercial use; some are research-only | Phase 0 only. **Open question for launch:** pose weights trained on commercially usable data (e.g. COCO-only, or our own labels) |
 
 ## Pipeline (Python): build and dev only
 
@@ -51,9 +71,7 @@ Add a row **before** adding the dependency. Model weights get their own row, sep
 
 | Component | Expected license | Stage | Status |
 | --- | --- | --- | --- |
-| TrackNetV3 | MIT | 4. Shuttle tracking | Not added. Check repo LICENSE and the pretrained weights' terms |
-| RTMDet (MMDetection) | Apache-2.0 | 2. Player detection | Not added. COCO-trained weights: check annotation terms (CC BY 4.0) |
-| RTMPose (MMPose) | Apache-2.0 | 3. Pose | Not added. Same weights check as RTMDet |
+| RTMDet (MMDetection) | Apache-2.0 | 2. Player detection | Not added. Phase 0 uses YOLOX-m (see Model weights). COCO-trained weights: check annotation terms (CC BY 4.0) |
 | ByteTrack | MIT | 2. Player tracking | Not added |
 | CVAT | MIT | Labelling (self-hosted, not shipped) | Not added |
 

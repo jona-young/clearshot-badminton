@@ -30,10 +30,22 @@ uv run --extra cuda clearshot phase0 ../data/club1.mp4 --court ../data/club1.cou
   `pose_stride` frames, court corners), `summary.txt` (detection rates, IDs, timing).
 - Speed on the RTX 4070: about 1.6x realtime (10 min of video takes about 16 min), using about 1.5 GB of VRAM.
 
+## Physics simulator
+
+```bash
+uv run --extra cuda clearshot simulate -o ../outputs/sim/s0.match.json --rallies 50 --seed 0
+```
+
+Writes a schema-valid synthetic match: rallies of shuttle flights under gravity + quadratic drag
+(`a = g - k|v|v`), with the exact fake camera in `court.calibration` and the flights projected to
+pixels in `shuttle_track` (`--pixel-noise` adds Gaussian noise). Each shot's true `p0_m`, `v0_mps`
+and `drag_coeff` are stored, so it doubles as ground truth for the 3D fit.
+
 ## Layout
 
 - `src/clearshot/schema/match.py`: generated Pydantic models. Regenerate with `../shared/generate.sh`, never edit by hand.
 - `src/clearshot/cli.py`: `clearshot` entry point.
+- `src/clearshot/physics/`: flight simulator, fake camera, synthetic match generator.
 - `src/clearshot/weights.py`: weight archives (URL + sha256); `clearshot weights` fetches them.
 - `src/clearshot/court.py`: court geometry, image <-> court-floor homography.
 - `src/clearshot/phase0/`: Phase 0 runner (shuttle, pose, render, court picker).

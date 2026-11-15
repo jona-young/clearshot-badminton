@@ -6,7 +6,8 @@ from pydantic import ValidationError
 
 from clearshot.schema import Match
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "shared" / "examples" / "minimal.match.json"
+EXAMPLES = Path(__file__).resolve().parents[2] / "shared" / "examples"
+EXAMPLE = EXAMPLES / "minimal.match.json"
 
 
 def test_example_validates():
@@ -19,3 +20,7 @@ def test_rejects_unknown_fields():
     data["unexpected"] = 1
     with pytest.raises(ValidationError):
         Match.model_validate(data)
+
+
+def test_simulated_example_validates():
+    Match.model_validate(json.loads((EXAMPLES / "simulated.match.json").read_text()))

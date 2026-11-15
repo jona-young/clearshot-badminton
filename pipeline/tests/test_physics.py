@@ -2,7 +2,8 @@ import cv2
 import numpy as np
 import pytest
 
-from clearshot.physics.camera import CORNERS_M, Camera
+from clearshot.court import CORNERS_M
+from clearshot.physics.camera import Camera
 from clearshot.physics.flight import NET_HEIGHT_CENTRE_M, G, simulate, terminal_speed
 from clearshot.physics.synth import CEILING_M, synth_match
 from clearshot.schema import Match

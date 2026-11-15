@@ -11,9 +11,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-# Outer doubles corners, order near-left, near-right, far-right, far-left (match schema).
-# Same values as clearshot.court.CORNERS_M on the phase0 branch; use that once both are merged.
-CORNERS_M = np.array([[-3.05, -6.7], [3.05, -6.7], [3.05, 6.7], [-3.05, 6.7]])
+from clearshot.court import CORNERS_M
 
 
 @dataclass

@@ -1,0 +1,59 @@
+{
+  "kind": "clearshot.bench.labels",
+  "version": 1,
+  "clip": {
+    "name": "gymA-singles-01",
+    "gym": "gymA",
+    "format": "singles",
+    "camera": "baseline",
+    "tags": ["white-walls"],
+    "fps": 60,
+    "width": 1920,
+    "height": 1080,
+    "frame_count": 600
+  },
+  "court": {
+    "corners_px": [[402.0, 1010.5], [1530.0, 1008.0], [1201.5, 318.0], [722.0, 320.5]]
+  },
+  "players": [
+    {"id": "p1", "team": "A"},
+    {"id": "p2", "team": "B"}
+  ],
+  "rallies": [
+    {
+      "hits": [
+        {"frame": 120, "player_id": "p1"},
+        {"frame": 175, "player_id": "p2"}
+      ],
+      "end_frame": 236,
+      "landing": {"frame": 236, "p_px": [1102.0, 941.5]}
+    }
+  ],
+  "shuttle": [
+    [120, 955.0, 612.0],
+    [121, 957.5, 598.0],
+    [122, 960.0, 585.5],
+    [175, 940.0, 300.0],
+    [176, 945.5, 310.0],
+    [236, 1102.0, 941.5]
+  ],
+  "player_boxes": {
+    "stride": 5,
+    "tracks": [
+      {
+        "player_id": "p1",
+        "samples": [
+          {"frame": 120, "bbox_px": [880.0, 560.0, 1010.0, 900.0]},
+          {"frame": 125, "bbox_px": [882.0, 561.0, 1012.0, 901.0]}
+        ]
+      },
+      {
+        "player_id": "p2",
+        "samples": [
+          {"frame": 120, "bbox_px": [930.0, 250.0, 990.0, 400.0]},
+          {"frame": 125, "bbox_px": [931.0, 251.0, 991.0, 401.0]}
+        ]
+      }
+    ]
+  }
+}

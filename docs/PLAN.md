@@ -2,6 +2,34 @@
 
 Nov 14, 2026 · @Jonathan
 
+## Current to-do (updated Nov 15, 2026)
+
+Steps 5–7 are the owner's (manual); steps 8–9 are built by Claude Code and can start before the data is ready.
+
+**This week**
+1. ~~Gate 0: show coaches the annotated video and 3D replay~~ (passed: coaches interested).
+2. Book the lawyer: consent form, plus whether the RTMPose/YOLOX weights can ship.
+3. Sign up 3–5 partner clubs.
+4. ~~Filming guide v0~~ (done: docs/FILMING.md).
+
+**Data (owner)**
+5. Film and pick 10 benchmark clips from 2–3 gyms (singles and doubles, behind the baseline and corner, hard lighting).
+6. Self-host CVAT and pre-label with stock TrackNet.
+7. Hand-label the clips (plus 17 keypoints on players if the weights aren't cleared).
+
+**Build (Claude Code), in parallel with labelling**
+8. Benchmark harness (`bench/bench.py`): define the label format now; real scores once 2–3 clips are labelled.
+9. Crude end-to-end pipeline, built in this order:
+   - a. 3D trajectory fit, tested against `clearshot simulate` data
+   - b. calibration (4 corners → full camera model)
+   - c. track cleaning and hit detection
+   - d. stats and match JSON output
+10. One Docker image running locally and on RunPod.
+11. Thin web shell: login, upload to R2, job status, the viewer.
+
+**Ongoing**
+12. Send a replay to 2–3 coaches every 2 weeks.
+
 ## Overview
 
 v1 turns one fixed-camera video of a badminton match into an interactive 3D court replay with shuttle height, speed, landing spots and footwork heatmaps. It serves two customers: clubs and coaches, who pay the most, and individual players, who bring volume and word of mouth.

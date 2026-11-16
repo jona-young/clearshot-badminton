@@ -12,7 +12,7 @@ Benchmark clips and the scorecard that every pipeline change is measured against
 ## Run
 
 ```bash
-uv run --project pipeline python bench/bench.py
+uv run --project pipeline --extra cuda python bench/bench.py
 ```
 
 Scorecard: shuttle detection rate, hit precision and recall, landing error (cm), player ID switches.

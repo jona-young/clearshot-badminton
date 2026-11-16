@@ -94,6 +94,10 @@ def court_mask_test(corners: np.ndarray | None):
     return lambda x, y: cv2.pointPolygonTest(poly, (float(x), float(y)), False) >= 0
 
 
+def dist(a: list[float], b: list[float]) -> float:
+    return float(np.hypot(a[0] - b[0], a[1] - b[1]))
+
+
 class Work:
     """Per-frame labels plus rally events; the JSON written to bench/labels/wip/<clip>.json."""
 
@@ -123,7 +127,22 @@ class Work:
             self.pos = [d if d and ok(*d) else None for d in self.draft]
             self.reviewed = [False] * n
             self.hits, self.ends, self.landings = {}, set(), {}
+        if doc:
+            self.hide_spikes(doc["video"]["width"])
         self.dirty = False
+
+    def hide_spikes(self, width: int) -> None:
+        """Hide one-frame spikes in unreviewed drafts: the point leaves the track and comes
+        straight back. A real fast shot keeps going, so it is not caught by this. Hidden points
+        show as a red x and one click restores them."""
+        far, near = 0.05 * width, 0.025 * width
+        d = self.draft
+        for i in range(1, self.n - 1):
+            a, b, c = d[i - 1], d[i], d[i + 1]
+            if self.reviewed[i] or not (a and b and c):
+                continue
+            if dist(a, b) > far and dist(b, c) > far and dist(a, c) < near:
+                self.pos[i] = None
 
     def rejected(self, i: int) -> bool:
         return self.draft[i] is not None and self.pos[i] is None and not self.reviewed[i]

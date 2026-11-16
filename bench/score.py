@@ -1,0 +1,185 @@
+"""Scorecard metrics: compare what the pipeline predicted for one clip with its hand labels.
+
+Pure functions, no I/O, so they can be tested on tiny made-up inputs. bench.py loads the
+labels and the pipeline output, turns the output into a `Prediction`, and calls `score_clip`.
+
+Metrics (all restricted to rallies, serve to rally end, because only those frames are labelled):
+  shuttle   recall ("detection rate"): labelled-visible frames with a prediction within
+            `tol` pixels; precision: predicted frames that are right (a prediction where the
+            shuttle is hidden, or far from it, is wrong)
+  hits      greedy one-to-one matching within +-0.1 s; precision and recall
+  landing   matched landings, error in cm on the court floor (static cameras only)
+  players   ID switches: along each labelled player, how often the predicted id under them
+            changes (boxes matched at IoU >= 0.5), plus how many labelled boxes were matched
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+HIT_TOL_S = 0.1
+SHUTTLE_TOL_FRAC = 0.01  # 1% of image width: 19 px at 1080p
+BOX_IOU = 0.5
+
+
+@dataclass
+class Prediction:
+    """What the pipeline said about one clip, in clip frames and pixels. Fields the pipeline
+    can't produce yet stay None, and their metrics are reported as not available."""
+
+    shuttle: dict[int, tuple[float, float]]  # frame -> (x, y); missing = not seen
+    hits: list[int] | None = None  # frames
+    landings: list[tuple[int, float, float]] | None = None  # (frame, x, y)
+    boxes: dict[int, list[tuple[int, list[float]]]] = field(default_factory=dict)
+    """frame -> [(track id, [x1, y1, x2, y2]), ...] on the frames the pipeline sampled"""
+
+
+def rally_frames(labels) -> list[int]:
+    return [f for r in labels.rallies for f in range(r.hits[0].frame, r.end_frame + 1)]
+
+
+def ratio(a: int, b: int) -> float | None:
+    return round(a / b, 4) if b else None
+
+
+# ---- shuttle -----------------------------------------------------------------------------
+
+
+def score_shuttle(labels, pred: Prediction) -> dict:
+    tol = SHUTTLE_TOL_FRAC * labels.clip.width
+    truth = {int(f): (x, y) for f, x, y in labels.shuttle}
+    frames = rally_frames(labels)
+    hit = pred_n = true_n = 0
+    errors = []
+    for f in frames:
+        t, p = truth.get(f), pred.shuttle.get(f)
+        true_n += t is not None
+        pred_n += p is not None
+        if t is not None and p is not None:
+            e = float(np.hypot(t[0] - p[0], t[1] - p[1]))
+            if e <= tol:
+                hit += 1
+                errors.append(e)
+    return {
+        "recall": ratio(hit, true_n),
+        "precision": ratio(hit, pred_n),
+        "median_error_px": round(float(np.median(errors)), 1) if errors else None,
+        "correct": hit,
+        "visible": true_n,
+        "predicted": pred_n,
+    }
+
+
+# ---- hits --------------------------------------------------------------------------------
+
+
+def match_frames(truth: list[int], pred: list[int], tol: int) -> list[tuple[int, int]]:
+    """Greedy one-to-one matching of event frames, closest pairs first."""
+    pairs = sorted(
+        (abs(t - p), i, j)
+        for i, t in enumerate(truth)
+        for j, p in enumerate(pred)
+        if abs(t - p) <= tol
+    )
+    used_t, used_p, out = set(), set(), []
+    for _, i, j in pairs:
+        if i not in used_t and j not in used_p:
+            used_t.add(i)
+            used_p.add(j)
+            out.append((i, j))
+    return out
+
+
+def score_hits(labels, pred: Prediction) -> dict:
+    truth = [h.frame for r in labels.rallies for h in r.hits]
+    if pred.hits is None:
+        return {"precision": None, "recall": None, "labelled": len(truth), "note": "not predicted"}
+    tol = max(1, round(HIT_TOL_S * labels.clip.fps))
+    m = match_frames(truth, pred.hits, tol)
+    return {
+        "precision": ratio(len(m), len(pred.hits)),
+        "recall": ratio(len(m), len(truth)),
+        "matched": len(m),
+        "predicted": len(pred.hits),
+        "labelled": len(truth),
+    }
+
+
+# ---- landings ----------------------------------------------------------------------------
+
+
+def score_landings(labels, pred: Prediction, to_court) -> dict:
+    """to_court maps pixel points (n, 2) to court metres (n, 2), from the labelled corners."""
+    truth = [(r.landing.frame, *r.landing.p_px) for r in labels.rallies if r.landing]
+    if pred.landings is None:
+        return {
+            "mean_error_cm": None,
+            "matched": None,
+            "labelled": len(truth),
+            "note": "not predicted",
+        }
+    if "moving-camera" in labels.clip.tags:
+        return {
+            "mean_error_cm": None,
+            "matched": None,
+            "labelled": len(truth),
+            "note": "moving camera",
+        }
+    tol = max(1, round(HIT_TOL_S * labels.clip.fps))
+    m = match_frames([t[0] for t in truth], [p[0] for p in pred.landings], tol)
+    errs = []
+    for i, j in m:
+        a, b = to_court(np.array([truth[i][1:], pred.landings[j][1:]]))
+        errs.append(float(np.hypot(*(a - b))) * 100)
+    return {
+        "mean_error_cm": round(float(np.mean(errs)), 1) if errs else None,
+        "matched": len(m),
+        "labelled": len(truth),
+    }
+
+
+# ---- players -----------------------------------------------------------------------------
+
+
+def iou(a: list[float], b: list[float]) -> float:
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def score_players(labels, pred: Prediction) -> dict:
+    """For each labelled player, walk their boxes in frame order (only frames the pipeline also
+    sampled), take the predicted box with the best IoU, and count changes of predicted id."""
+    switches = matched = total = 0
+    for track in labels.player_boxes.tracks:
+        last_id = None
+        for s in track.samples:
+            if s.frame not in pred.boxes:
+                continue
+            total += 1
+            best = max(pred.boxes[s.frame], key=lambda tb: iou(s.bbox_px, tb[1]), default=None)
+            if best is None or iou(s.bbox_px, best[1]) < BOX_IOU:
+                continue
+            matched += 1
+            if last_id is not None and best[0] != last_id:
+                switches += 1
+            last_id = best[0]
+    return {
+        "id_switches": switches,
+        "coverage": ratio(matched, total),
+        "matched": matched,
+        "boxes": total,
+    }
+
+
+def score_clip(labels, pred: Prediction, to_court) -> dict:
+    return {
+        "shuttle": score_shuttle(labels, pred),
+        "hits": score_hits(labels, pred),
+        "landing": score_landings(labels, pred, to_court),
+        "players": score_players(labels, pred),
+    }

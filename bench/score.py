@@ -7,7 +7,9 @@ Metrics (all restricted to rallies, serve to rally end, because only those frame
   shuttle   recall ("detection rate"): labelled-visible frames with a prediction within
             `tol` pixels; precision: predicted frames that are right (a prediction where the
             shuttle is hidden, or far from it, is wrong)
-  hits      greedy one-to-one matching within +-0.1 s; precision and recall
+  hits      greedy one-to-one matching within +-0.1 s; precision and recall. Predicted hits
+            between rallies are ignored (nothing is labelled there; people pass the shuttle
+            back to the server), except in the 0.5 s before a serve
   landing   matched landings, error in cm on the court floor (static cameras only)
   players   ID switches: along each labelled player, how often the predicted id under them
             changes (boxes matched at IoU >= 0.5), plus how many labelled boxes were matched
@@ -97,12 +99,15 @@ def score_hits(labels, pred: Prediction) -> dict:
     if pred.hits is None:
         return {"precision": None, "recall": None, "labelled": len(truth), "note": "not predicted"}
     tol = max(1, round(HIT_TOL_S * labels.clip.fps))
-    m = match_frames(truth, pred.hits, tol)
+    lead = round(0.5 * labels.clip.fps)
+    windows = [(r.hits[0].frame - lead, r.end_frame) for r in labels.rallies]
+    inside = [f for f in pred.hits if any(a <= f <= b for a, b in windows)]
+    m = match_frames(truth, inside, tol)
     return {
-        "precision": ratio(len(m), len(pred.hits)),
+        "precision": ratio(len(m), len(inside)),
         "recall": ratio(len(m), len(truth)),
         "matched": len(m),
-        "predicted": len(pred.hits),
+        "predicted": len(inside),
         "labelled": len(truth),
     }
 

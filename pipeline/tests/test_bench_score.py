@@ -54,7 +54,7 @@ def test_shuttle_far_off_or_where_hidden_is_wrong():
 def test_hits_match_within_tolerance_one_to_one():
     assert match_frames([100, 200], [103, 104, 260], tol=6) == [(0, 0)]
     pred = perfect()
-    pred.hits = [124, 300]  # 4 frames late (inside 0.1 s at 60 fps), plus one false hit
+    pred.hits = [124, 200, 900]  # 4 frames late (inside 0.1 s), a false hit, one between rallies
     h = score_clip(EXAMPLE, pred, identity)["hits"]
     assert (h["precision"], h["recall"]) == (0.5, 0.5)
 
@@ -75,3 +75,10 @@ def test_id_switch_counted_when_the_box_changes_id():
             pred.boxes.setdefault(s.frame, []).append((pid, s.bbox_px))
     p = score_clip(EXAMPLE, pred, identity)["players"]
     assert p["id_switches"] == 1  # p1 has 2 samples: one change
+
+
+def test_hits_between_rallies_are_ignored():
+    pred = perfect()
+    pred.hits = [120, 175, 900]  # 900 is long after the only rally ends (236)
+    h = score_clip(EXAMPLE, pred, identity)["hits"]
+    assert (h["precision"], h["predicted"]) == (1.0, 2)

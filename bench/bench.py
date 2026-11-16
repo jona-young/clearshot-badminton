@@ -12,8 +12,9 @@ The scorecard is printed and saved as bench/scores/<commit>.json ("-dirty" when 
 bench/ or shared/ have uncommitted changes, since then the commit doesn't describe the code
 that ran). With --outputs nothing is saved: those outputs came from some other code.
 
-Today the pipeline is phase0 (shuttle track + person tracks), so hits and landings show as
-"not predicted" until the end-to-end pipeline produces them. Metrics are defined in score.py.
+Today the pipeline is phase0 (shuttle track + person tracks) plus hit detection run here on its
+output; landings show as "not predicted" until the end-to-end pipeline produces them.
+Metrics are defined in score.py.
 """
 
 from __future__ import annotations
@@ -31,6 +32,8 @@ from labels import ClipLabels, load  # noqa: E402
 from score import Prediction, ratio, score_clip  # noqa: E402
 
 from clearshot.court import CourtPlane  # noqa: E402
+from clearshot.hits import detect_hits  # noqa: E402
+from clearshot.phase0.shuttle_clean import from_block  # noqa: E402
 
 VIDEO_EXTS = (".mp4", ".mov", ".mkv")
 
@@ -94,7 +97,10 @@ def prediction(frames_json: Path) -> Prediction:
         p["frame"]: [(q["id"], q["box"]) for q in p["people"] if q.get("id") is not None]
         for p in doc["poses"]
     }
-    return Prediction(shuttle=shuttle, hits=None, landings=None, boxes=boxes)
+    track = from_block(sh)
+    v = doc["video"]
+    hits = detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
+    return Prediction(shuttle=shuttle, hits=[h.frame for h in hits], landings=None, boxes=boxes)
 
 
 def totals(clips: dict[str, dict]) -> dict:

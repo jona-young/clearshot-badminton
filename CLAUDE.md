@@ -19,4 +19,7 @@ Full plan: docs/PLAN.md
 ## Working style
 - One branch per scoped piece of work (e.g. `phase0`, `web-viewer`); never commit to main directly.
 - Commits are small and single-purpose; don't mix unrelated changes in one commit.
-- Answer questions simply and only within their scope; no unrequested extras.
+- Answer questions only within their scope; no unrequested extras.
+- Explain in plain words, as if to someone new to the topic: short sentences, one idea each.
+- Use a concrete example or number when explaining a measurement or concept.
+- Define any technical term the first time it's used, or don't use it.

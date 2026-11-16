@@ -1,0 +1,77 @@
+import sys
+from pathlib import Path
+
+import numpy as np
+
+BENCH = Path(__file__).resolve().parents[2] / "bench"
+sys.path.insert(0, str(BENCH))
+import labels  # noqa: E402
+from score import Prediction, match_frames, score_clip  # noqa: E402
+
+EXAMPLE = labels.load(BENCH / "label.example.json")  # 1920 wide, 60 fps, hits at 120 and 175
+
+
+def identity(pts):
+    return np.asarray(pts, dtype=float) / 100  # pretend 1 px = 1 cm
+
+
+def perfect() -> Prediction:
+    lab = EXAMPLE
+    return Prediction(
+        shuttle={int(f): (x, y) for f, x, y in lab.shuttle},
+        hits=[h.frame for r in lab.rallies for h in r.hits],
+        landings=[(r.landing.frame, *r.landing.p_px) for r in lab.rallies if r.landing],
+        boxes={
+            s.frame: [(int(t.player_id[1]), s.bbox_px)]
+            for t in lab.player_boxes.tracks
+            for s in t.samples
+        },
+    )
+
+
+def test_perfect_prediction_scores_perfectly():
+    pred = perfect()
+    pred.boxes = {}
+    for t in EXAMPLE.player_boxes.tracks:
+        for s in t.samples:
+            pred.boxes.setdefault(s.frame, []).append((t.player_id, s.bbox_px))
+    card = score_clip(EXAMPLE, pred, identity)
+    assert card["shuttle"]["recall"] == 1 and card["shuttle"]["precision"] == 1
+    assert card["hits"]["precision"] == 1 and card["hits"]["recall"] == 1
+    assert card["landing"]["mean_error_cm"] == 0
+    assert card["players"]["id_switches"] == 0 and card["players"]["coverage"] == 1
+
+
+def test_shuttle_far_off_or_where_hidden_is_wrong():
+    pred = perfect()
+    pred.shuttle[120] = (0.0, 0.0)  # far from the labelled point
+    pred.shuttle[130] = (500.0, 500.0)  # frame 130 is hidden in the labels
+    s = score_clip(EXAMPLE, pred, identity)["shuttle"]
+    assert s["correct"] == s["visible"] - 1
+    assert s["predicted"] == s["visible"] + 1
+
+
+def test_hits_match_within_tolerance_one_to_one():
+    assert match_frames([100, 200], [103, 104, 260], tol=6) == [(0, 0)]
+    pred = perfect()
+    pred.hits = [124, 300]  # 4 frames late (inside 0.1 s at 60 fps), plus one false hit
+    h = score_clip(EXAMPLE, pred, identity)["hits"]
+    assert (h["precision"], h["recall"]) == (0.5, 0.5)
+
+
+def test_missing_stages_are_not_available_not_zero():
+    pred = perfect()
+    pred.hits, pred.landings = None, None
+    card = score_clip(EXAMPLE, pred, identity)
+    assert card["hits"]["recall"] is None and card["landing"]["mean_error_cm"] is None
+
+
+def test_id_switch_counted_when_the_box_changes_id():
+    pred = perfect()
+    pred.boxes = {}
+    for t in EXAMPLE.player_boxes.tracks:
+        for k, s in enumerate(t.samples):
+            pid = f"{t.player_id}-{k}" if t.player_id == "p1" else t.player_id  # p1 gets new ids
+            pred.boxes.setdefault(s.frame, []).append((pid, s.bbox_px))
+    p = score_clip(EXAMPLE, pred, identity)["players"]
+    assert p["id_switches"] == 1  # p1 has 2 samples: one change

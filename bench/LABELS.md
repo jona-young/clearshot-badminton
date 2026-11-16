@@ -96,9 +96,9 @@ indices into the clip file.
 | Click the timeline | Jump there |
 | Ctrl+S | Save. Esc or closing the window saves and quits |
 
-Dots: yellow draft, orange inpainted guess, green reviewed, red x a draft point hidden as
-off-court (click it to restore). Timeline: green reviewed, grey not, white hit, red rally end,
-magenta landing.
+Dots: yellow draft, orange inpainted guess, cyan cleaned or filled in by the pipeline (look
+closer at these), green reviewed, red x a draft point hidden as off-court (click it to restore).
+Timeline: green reviewed, grey not, white hit, red rally end, magenta landing.
 
 ## CVAT controls
 

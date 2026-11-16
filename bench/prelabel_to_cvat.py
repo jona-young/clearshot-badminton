@@ -78,7 +78,7 @@ def player_tracks(root: ET.Element, tracks: list[dict], n: int, stride: int, tra
 def convert(frames_json: Path, keep_inpaint: bool) -> tuple[ET.Element, dict[str, int]]:
     doc = json.loads(frames_json.read_text())
     sh = doc["shuttle"]
-    keep = {"tracknet", "inpaint"} if keep_inpaint else {"tracknet"}
+    keep = {"tracknet", "cleaned", "filled"} | ({"inpaint"} if keep_inpaint else set())
 
     root = ET.Element("annotations")
     ET.SubElement(root, "version").text = "1.1"

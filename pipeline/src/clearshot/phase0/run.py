@@ -147,6 +147,8 @@ def run(
         median_frame,
         to_model_frame,
     )
+    from clearshot.phase0.shuttle_clean import clean as clean_shuttle
+    from clearshot.phase0.shuttle_clean import to_block
 
     if device == "cuda" and not torch.cuda.is_available():
         print("CUDA not available, using CPU (slow)", file=sys.stderr)
@@ -245,13 +247,13 @@ def run(
 
     raw = ShuttleTrack(x=sx, y=sy, conf=sconf, source=ssrc)
     t0 = time.perf_counter()
-    track = tracker.inpaint(raw, info.width, info.height)
+    inpainted = tracker.inpaint(raw, info.width, info.height)
     timer.add("inpaint", t0)
+    t0 = time.perf_counter()
+    track, clean_stats = clean_shuttle(inpainted, info.width, info.fps)
+    timer.add("clean shuttle", t0)
 
     # ---- outputs -----------------------------------------------------------------------
-    def col(a: np.ndarray, nd: int) -> list:
-        return [None if np.isnan(v) else round(float(v), nd) for v in a]
-
     doc = {
         "kind": "clearshot.phase0.frames",
         "version": 1,
@@ -265,7 +267,7 @@ def run(
             "end_frame": info.start + n,
         },
         "models": {
-            "shuttle": "TrackNetV3 (stock) + InpaintNet",
+            "shuttle": "TrackNetV3 (stock) + InpaintNet + shuttle_clean",
             "detector": "YOLOX-m HumanArt (OpenMMLab ONNX)",
             "pose": "RTMPose-m body7 256x192 (OpenMMLab ONNX)",
             "tracker": "greedy IoU (phase 0 only)",
@@ -276,13 +278,8 @@ def run(
             "corner_order": ["near-left", "near-right", "far-right", "far-left"],
             "corners_px": court.corners_px.round(1).tolist(),
         },  # fmt: skip
-        "shuttle": {
-            "frame": list(range(info.start, info.start + n)),
-            "x_px": col(track.x, 1),
-            "y_px": col(track.y, 1),
-            "conf": col(track.conf, 3),
-            "source": [("none", "tracknet", "inpaint")[s] for s in track.source],
-        },
+        "shuttle": to_block(track, info.start),
+        "shuttle_raw": to_block(inpainted, info.start),  # before cleaning
         "pose_stride": pose_stride,
         "poses": poses,
     }
@@ -296,7 +293,11 @@ def run(
         timer.add("render", t0)
 
     total = time.perf_counter() - t_all
-    summary = summarize(info, n, raw, track, poses, court, timer, total, device, pose_stride)
+    summary = summarize(info, n, raw, inpainted, poses, court, timer, total, device, pose_stride)
+    summary += (
+        f"\nshuttle cleaning: {clean_stats['spikes']} spikes fixed, {clean_stats['dropped']} "
+        f"points on other objects dropped, {clean_stats['filled']} frames filled\n"
+    )
     (out_dir / "summary.txt").write_text(summary)
     print(summary)
 

@@ -45,6 +45,8 @@ CACHE_BYTES = 1_500_000_000
 TRAIL = 8
 MAG_SRC = 64  # full-res pixels shown in the magnifier
 MAG_OUT = 256
+# Unreviewed dots by where the draft point came from (phase0 frames.json `source`).
+DRAFT_COLOURS = {"tracknet": "#ff0", "inpaint": "#fa0", "cleaned": "#0ff", "filled": "#0ff"}
 
 
 class Frames:
@@ -94,10 +96,6 @@ def court_mask_test(corners: np.ndarray | None):
     return lambda x, y: cv2.pointPolygonTest(poly, (float(x), float(y)), False) >= 0
 
 
-def dist(a: list[float], b: list[float]) -> float:
-    return float(np.hypot(a[0] - b[0], a[1] - b[1]))
-
-
 class Work:
     """Per-frame labels plus rally events; the JSON written to bench/labels/wip/<clip>.json."""
 
@@ -123,26 +121,16 @@ class Work:
             self.ends = set(w["rally_ends"])
             self.landings = {int(f): [x, y] for f, x, y in w["landings"]}
         else:
-            ok = court_mask_test(corners)
-            self.pos = [d if d and ok(*d) else None for d in self.draft]
+            self.pos = [None] * n
             self.reviewed = [False] * n
             self.hits, self.ends, self.landings = {}, set(), {}
-        if doc:
-            self.hide_spikes(doc["video"]["width"])
+        # Frames you haven't reviewed always show the latest draft, so re-cleaning the phase0
+        # output (clearshot clean-shuttle) reaches clips you have already started.
+        ok = court_mask_test(corners)
+        for i, d in enumerate(self.draft):
+            if not self.reviewed[i]:
+                self.pos[i] = d if d and ok(*d) else None
         self.dirty = False
-
-    def hide_spikes(self, width: int) -> None:
-        """Hide one-frame spikes in unreviewed drafts: the point leaves the track and comes
-        straight back. A real fast shot keeps going, so it is not caught by this. Hidden points
-        show as a red x and one click restores them."""
-        far, near = 0.05 * width, 0.025 * width
-        d = self.draft
-        for i in range(1, self.n - 1):
-            a, b, c = d[i - 1], d[i], d[i + 1]
-            if self.reviewed[i] or not (a and b and c):
-                continue
-            if dist(a, b) > far and dist(b, c) > far and dist(a, c) < near:
-                self.pos[i] = None
 
     def rejected(self, i: int) -> bool:
         return self.draft[i] is not None and self.pos[i] is None and not self.reviewed[i]
@@ -361,9 +349,7 @@ class App:
 
         p = w.pos[i]
         if p is not None:
-            colour = (
-                "#0f6" if w.reviewed[i] else ("#fa0" if w.draft_src[i] == "inpaint" else "#ff0")
-            )
+            colour = "#0f6" if w.reviewed[i] else DRAFT_COLOURS.get(w.draft_src[i], "#ff0")
             x, y = p[0] * s, p[1] * s
             c.create_oval(x - 9, y - 9, x + 9, y + 9, outline=colour, width=2)
         elif w.rejected(i):

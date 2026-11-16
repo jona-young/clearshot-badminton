@@ -42,6 +42,11 @@ def main() -> None:
     p0.add_argument("--no-amp", action="store_true", help="TrackNet in fp32 instead of fp16")
     p0.add_argument("--no-video", action="store_true", help="skip annotated.mp4")
 
+    cl = sub.add_parser(
+        "clean-shuttle", help="re-clean the shuttle in existing frames.json files (no GPU)"
+    )
+    cl.add_argument("frames", nargs="+", type=Path, help="frames.json files from phase0")
+
     args = parser.parse_args()
 
     if args.cmd == "env":
@@ -73,6 +78,12 @@ def main() -> None:
             amp=not args.no_amp,
             render=not args.no_video,
         )
+    elif args.cmd == "clean-shuttle":
+        from clearshot.phase0.shuttle_clean import reclean_frames_json
+
+        for path in args.frames:
+            stats = reclean_frames_json(path)
+            print(f"{path}: {stats}")
     elif args.cmd == "simulate":
         from clearshot.physics.synth import synth_match
         from clearshot.schema import Match

@@ -1,41 +1,117 @@
 # Labelling benchmark clips
 
-One JSON file per clip: `bench/labels/<clip name>.json`. The exact format is defined in
-`bench/labels.py` (validated on load), and `bench/label.example.json` is a small example.
-You label in CVAT; a converter (to come) turns the CVAT export into this file.
+One JSON file per clip: `bench/labels/<clip>.json`, in the format defined (and validated) by
+`bench/labels.py`; `bench/label.example.json` is a small example. You don't write it by hand:
+players and corners are labelled in CVAT, the shuttle and rally events in our own labeller,
+and `build_labels.py` combines them.
 
-## Conventions
+## Workflow per clip
 
-- **Frames** are 0-based indices into the clip file (not the original full video).
-- **Pixels** are in the clip's full resolution (e.g. 1920×1080).
-- Label everything in pixels. bench.py converts to court metres using the 4 corners.
+Hardest clips first. Replace `<clip>` with the clip name, e.g. `007`.
+
+**0. Start CVAT** (once per session), then open http://localhost:8080
+
+```bash
+cd ~/cvat && CVAT_VERSION=v2.83.0 docker compose up -d
+```
+
+**1. Create the task and upload the drafts** (CVAT)
+
+1. Project → **+** → **Create a new task**. Name it exactly `<clip>` (the build step finds it by name).
+2. **Select files → My computer**: `\\wsl.localhost\<distro>\home\jarlo\code\clearshot\bench\clips\<clip>.mp4`.
+3. Leave **Start frame**, **Stop frame** and **Frame step** empty. **Submit**.
+4. Task page: **Actions → Upload annotations → CVAT 1.1** → `bench/outputs/prelabel/<clip>/cvat.xml`.
+
+The drafts come from the phase0 run (`bench/prelabel_to_cvat.py`): shuttle, 4 corners on
+frame 0, and one box track per player with `id` and `team` already set.
+
+**2. Fix the players** (CVAT)
+
+- Check the 4 corners on frame 0.
+- Hide the `shuttle` track (eye icon); the shuttle is labelled in the labeller instead.
+- Go through every frame in `bench/outputs/prelabel/<clip>/players_check.txt`:
+  - **ID swaps** (a box starts following the partner): note the frame and the two ids and ask
+    Claude to swap them in the database. Don't fix swaps by hand in CVAT.
+  - **Missing or bad boxes:** fix them yourself. Turn on **Settings → Workspace → Show all
+    interpolation tracks** to see hidden tracks, then **O** to show one and drag it into place.
+- After Claude fixes a swap, reload the page before you carry on.
+- **Ctrl+S** to save.
+
+**3. Shuttle and events** (labeller; saves every 30 s and on close)
+
+```bash
+cd ~/code/clearshot
+uv run --project pipeline python bench/shuttle_label.py <clip>
+```
+
+**4. Build the final labels**
+
+```bash
+uv run --project pipeline python bench/build_labels.py <clip> --gym <gym> --camera <baseline|corner> --tags <tag> <tag>
+```
+
+If it prints "not written", fix the frames it lists and run it again.
+
+**5. Commit**
+
+```bash
+git add bench/labels/<clip>.json bench/labels/wip/<clip>.json
+git commit -m "Bench: labels for clip <clip>"
+```
 
 ## What to label
 
-| Item | What to mark | Notes |
+| Item | Where | Rule |
 | --- | --- | --- |
-| Court corners | 4 outer doubles corners, once per clip | Order: near-left, near-right, far-right, far-left (as seen from the camera). The camera doesn't move, so one frame is enough. |
-| Players | ID `p1`–`p4` and team | Team A starts on the near side. Keep each person's ID for the whole clip. Singles: `p1`, `p2`. |
-| Shuttle | Shuttle centre on every frame it's visible | Only the shuttle in this court's match, never background shuttles. If it's hidden or out of frame, leave that frame empty. |
-| Hits | Frame of racket contact, and who hit it | Pick the frame closest to contact. The first hit (serve) starts the rally. |
-| Rally end | Last frame the shuttle is in play | The landing frame, the net, or when play stops. |
-| Landing | First frame the shuttle touches the floor, and the cork's contact point | Skip if it never reaches the floor in view (net, caught, out of frame). |
-| Player boxes | Box around each player's body | Body only, not the racket. Keyframes plus CVAT interpolation are fine; the converter keeps every 5th frame. |
-| Keypoints (only if the weights aren't cleared) | 17 COCO keypoints per player, on the same frames as the boxes | Mark hidden joints as occluded with a best guess. |
+| Court corners | CVAT, frame 0 | 4 outer doubles corners: near-left, near-right, far-right, far-left (as seen from the camera). |
+| Players | CVAT | One track per person, same `id` all clip. Team A starts on the near side. Doubles `p1`/`p2` = A, `p3`/`p4` = B; singles `p1`, `p2`. Box the body, not the racket. Only every 5th frame is kept, so adjust where the box clearly drifts or the motion changes, not on a schedule. |
+| Shuttle | Labeller | Only inside rallies (serve to rally end), every frame: click it, or mark it not visible. Never background shuttles. Frames between rallies are ignored. |
+| Hits | Labeller | Frame closest to racket contact, and who hit it. The serve is the first hit and starts the rally. |
+| Rally end | Labeller | Last frame in play: the landing frame, the frame it hits the net, or when play stops. |
+| Landing | Labeller | First frame on the floor, at the cork's contact point. Only when it lands during play: none for net, caught or out of frame. |
+| Keypoints | – | Only if the weights decision isn't cleared (docs/PLAN.md). |
 
-## CVAT project setup
+**Net:** rally end on the frame it hits the net, and no landing, even if it drops to the floor
+afterwards.
 
-Create one project with these labels, then one task per clip:
+Every frame inside a rally must be reviewed (green) in the labeller; yellow draft points there
+make the build step refuse. Pixels are in the clip's full resolution, and frames are 0-based
+indices into the clip file.
 
-| CVAT label | Shape | Attributes |
-| --- | --- | --- |
-| `corner` | points, on one frame | `name`: near-left / near-right / far-right / far-left |
-| `shuttle` | points track | – |
-| `player` | rectangle track | `id`: p1–p4, `team`: A / B |
-| `hit` | tag | `player`: p1–p4 |
-| `rally_end` | tag | – |
-| `landing` | points | – |
-| `pose` (only if needed) | skeleton, 17 COCO points | – |
+## Labeller controls
 
-Start from the stock TrackNet pre-labels for `shuttle` and correct them, rather than clicking
-from scratch. Label the hardest clips first.
+| Input | Does |
+| --- | --- |
+| Left click | Shuttle is here, next frame |
+| Right click | Shuttle not visible, next frame |
+| Space | Accept the dot shown, next frame (hold to run) |
+| p | Play and accept every frame; any click pauses. `[` / `]` slower / faster |
+| ← / → | Previous / next frame without changing anything (Shift: 10 frames) |
+| n | Next unreviewed frame |
+| j | Next suspicious frame (sudden jump, or a red x) |
+| 1 2 3 4 | Hit by p1–p4 on this frame (again to remove) |
+| e | Rally end on this frame (again to remove) |
+| Shift + click | Landing point on this frame |
+| Shift + right click | Remove the landing on this frame |
+| Click the timeline | Jump there |
+| Ctrl+S | Save. Esc or closing the window saves and quits |
+
+Dots: yellow draft, orange inpainted guess, green reviewed, red x a draft point hidden as
+off-court (click it to restore). Timeline: green reviewed, grey not, white hit, red rally end,
+magenta landing.
+
+## CVAT controls
+
+| Input | Does |
+| --- | --- |
+| F / D | Next / previous frame |
+| V / C | Forward / back 10 frames |
+| N | Draw again with the last tool and label |
+| O | Hide / show the selected track from this frame on |
+| L | Lock the selected object |
+| Esc | Cancel drawing |
+| Ctrl+Z | Undo (also brings back an object deleted by accident, before you save) |
+| Ctrl+S | Save |
+
+If a box won't drag, its pushpin in the sidebar is filled in (pinned): click it to unpin.
+Avoid Ctrl+Shift+R in CVAT: it rotates the image instead of reloading the page.

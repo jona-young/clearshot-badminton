@@ -142,11 +142,11 @@ def run(
     from clearshot.phase0.shuttle import (
         HEIGHT,
         WIDTH,
-        ShuttleTrack,
         ShuttleTracker,
         median_frame,
         to_model_frame,
     )
+    from clearshot.phase0.shuttle_chain import chain_track
     from clearshot.phase0.shuttle_clean import clean as clean_shuttle
     from clearshot.phase0.shuttle_clean import to_block
 
@@ -187,10 +187,18 @@ def run(
     ssrc = np.zeros(n, dtype=np.int8)
     w_scale, h_scale = info.width / WIDTH, info.height / HEIGHT
 
+    candidates: list[list[list[float]]] = [[] for _ in range(n)]
+
     def take(results) -> None:
-        for i, pt in results:
-            if pt is not None and i < n:
+        for i, pt, cands in results:
+            if i >= n:
+                continue
+            if pt is not None:
                 sx[i], sy[i], sconf[i], ssrc[i] = pt[0] * w_scale, pt[1] * h_scale, pt[2], 1
+            candidates[i] = [
+                [round(cx * w_scale, 1), round(cy * h_scale, 1), round(pk, 3)]
+                for cx, cy, pk in cands
+            ]
 
     poses: list[dict] = []
     prog = Progress("track", n)
@@ -245,7 +253,10 @@ def run(
         n = seen
         sx, sy, sconf, ssrc = sx[:n], sy[:n], sconf[:n], ssrc[:n]
 
-    raw = ShuttleTrack(x=sx, y=sy, conf=sconf, source=ssrc)
+    # The shuttle is the best chain through every frame's candidate spots (shuttle_chain.py),
+    # not upstream TrackNet's pick of the biggest spot per frame (sx, sy: no longer used).
+    corners = court.corners_px if court is not None else None
+    raw = chain_track(candidates[:n], info.width, info.fps, corners)
     t0 = time.perf_counter()
     inpainted = tracker.inpaint(raw, info.width, info.height)
     timer.add("inpaint", t0)
@@ -280,6 +291,8 @@ def run(
         },  # fmt: skip
         "shuttle": to_block(track, info.start),
         "shuttle_raw": to_block(inpainted, info.start),  # before cleaning
+        # every shuttle-like spot per frame, [x_px, y_px, peak], strongest first
+        "shuttle_candidates": candidates[:n],
         "pose_stride": pose_stride,
         "poses": poses,
     }

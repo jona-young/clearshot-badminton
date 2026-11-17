@@ -3,32 +3,12 @@ import pytest
 
 pytest.importorskip("torch")  # match_build uses phase0's ShuttleTrack, which imports torch
 from clearshot.court import CORNERS_M  # noqa: E402
-from clearshot.hits import Hit  # noqa: E402
-from clearshot.match_build import build_match, group_rallies, hitter_id, shot_dots  # noqa: E402
+from clearshot.match_build import build_match, hitter_id  # noqa: E402
 from clearshot.physics.camera import Camera  # noqa: E402
+from clearshot.physics.synth import synth_match  # noqa: E402
 from clearshot.schema import Match  # noqa: E402
 
 FPS = 60.0
-
-
-def hits(*frames: int) -> list[Hit]:
-    return [Hit(frame=f, person_id=None, turn_deg=90.0) for f in frames]
-
-
-def test_hits_close_together_are_one_rally_and_lone_hits_are_dropped():
-    # 100-220 is a rally; 600 is alone (e.g. tapping the shuttle back); 900-1000 another rally
-    rallies = group_rallies(hits(100, 160, 220, 600, 900, 1000), FPS)
-    assert [[h.frame for h in r] for r in rallies] == [[100, 160, 220], [900, 1000]]
-
-
-def test_last_shot_stops_where_the_track_jumps_onto_something_else():
-    n = 100
-    x = np.array([500.0 + 5 * f for f in range(n)])
-    y = np.full(n, 400.0)
-    x[60:] = 1800.0  # from frame 60 the track sits on another object
-    vis = np.ones(n, bool)
-    last = shot_dots(hits(10, 30), x, y, vis, FPS, 1920)[-1]
-    assert last.frames[0] == 31 and last.frames[-1] == 59
 
 
 def test_hitter_is_named_by_side_and_left_right():
@@ -58,3 +38,37 @@ def test_a_clip_with_no_hits_still_gives_a_valid_match():
     Match.model_validate(match)
     assert match["rallies"] == [] and match["format"] == "singles"
     assert match["court"]["calibration"]["reprojection_error_px"] < 0.01
+
+
+def frames_doc(m: dict) -> dict:
+    """A synthetic match's shuttle track as phase0's frames.json (no people)."""
+    n = m["video"]["frame_count"]
+    track = {d["frame"]: d["p_px"] for d in m["shuttle_track"]}
+    return {
+        "video": {k: m["video"][k] for k in ("fps", "width", "height", "frame_count")},
+        "shuttle": {
+            "frame": list(range(n)),
+            "x_px": [track[f][0] if f in track else None for f in range(n)],
+            "y_px": [track[f][1] if f in track else None for f in range(n)],
+            "conf": [0.9 if f in track else None for f in range(n)],
+            "source": ["tracknet" if f in track else "none" for f in range(n)],
+        },
+        "pose_stride": 5,
+        "poses": [{"frame": f, "people": []} for f in range(0, n, 5)],
+    }
+
+
+def test_a_synthetic_rally_comes_out_with_its_shots_and_landing():
+    cam = Camera.look_at()
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)  # 3 shots
+    corners = cam.project(np.c_[CORNERS_M, np.zeros(4)])
+    match = build_match(frames_doc(m), corners, match_id="sim")
+    Match.model_validate(match)
+    (rally,) = match["rallies"]
+    truth = m["rallies"][0]["shots"]
+    assert [s["hit_frame"] for s in rally["shots"]] == pytest.approx(
+        [s["hit_frame"] for s in truth], abs=2
+    )
+    land = rally["shots"][-1]["landing"]["p_m"]
+    assert np.hypot(*np.subtract(land, truth[-1]["landing"]["p_m"])) < 0.5
+    assert all(s["landing"] is None for s in rally["shots"][:-1])

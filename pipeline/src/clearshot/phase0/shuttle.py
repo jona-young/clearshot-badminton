@@ -39,6 +39,25 @@ def ensemble_weight(seq_len: int) -> np.ndarray:
     return w / w.sum()
 
 
+CANDIDATE_THRESHOLD = 0.3  # weaker spots are kept as candidates, not as the shuttle
+MAX_CANDIDATES = 4
+
+
+def heatmap_to_candidates(heat: np.ndarray) -> list[tuple[float, float, float]]:
+    """Every shuttle-like spot in the heatmap, not just the one heatmap_to_point picks:
+    blobs above CANDIDATE_THRESHOLD, strongest MAX_CANDIDATES by peak value, as
+    (cx, cy, peak) in heatmap pixels. shuttle_chain.py chooses between them later."""
+    mask = (heat > CANDIDATE_THRESHOLD).astype(np.uint8)
+    if not mask.any():
+        return []
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    out = []
+    for c in contours:
+        x, y, w, h = cv2.boundingRect(c)
+        out.append((x + w / 2, y + h / 2, float(heat[y : y + h, x : x + w].max())))
+    return sorted(out, key=lambda p: -p[2])[:MAX_CANDIDATES]
+
+
 def heatmap_to_point(heat: np.ndarray) -> tuple[float, float, float] | None:
     """Largest-area blob above threshold -> (cx, cy, peak) in heatmap pixels, or None."""
     mask = (heat > HEATMAP_THRESHOLD).astype(np.uint8)
@@ -141,8 +160,9 @@ class ShuttleTracker:
         self._seen = 0
         self._emitted = 0
 
-    def push(self, rgb_small: np.ndarray) -> list[tuple[int, tuple[float, float, float] | None]]:
-        """Add the next frame; returns (local index, point-in-heatmap-px) for finalised frames."""
+    def push(self, rgb_small: np.ndarray) -> list[tuple]:
+        """Add the next frame; returns (local index, point, candidates) for finalised frames,
+        all in heatmap pixels: point is upstream's pick (or None), candidates every spot."""
         self._pending.append(rgb_small)
         self._seen += 1
         if len(self._pending) < self.batch + self.seq_len - 1:
@@ -150,7 +170,7 @@ class ShuttleTracker:
         self._run(self.batch)
         return self._emit(self.batch)
 
-    def finish(self) -> list[tuple[int, tuple[float, float, float] | None]]:
+    def finish(self) -> list[tuple]:
         n_real = len(self._pending)
         if n_real == 0:
             return []
@@ -179,9 +199,12 @@ class ShuttleTracker:
             self._wsum[s : s + self.seq_len] += self.weight
 
     @torch.inference_mode()
-    def _emit(self, k: int) -> list[tuple[int, tuple[float, float, float] | None]]:
+    def _emit(self, k: int) -> list[tuple]:
         heat = (self._acc[:k] / self._wsum[:k, None, None].clamp_min(1e-6)).cpu().numpy()
-        out = [(self._emitted + i, heatmap_to_point(heat[i])) for i in range(k)]
+        out = [
+            (self._emitted + i, heatmap_to_point(heat[i]), heatmap_to_candidates(heat[i]))
+            for i in range(k)
+        ]
         self._emitted += k
         # shift the still-open frames to the front
         rest = self._acc.shape[0] - k

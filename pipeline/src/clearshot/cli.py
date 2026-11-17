@@ -47,6 +47,10 @@ def main() -> None:
     )
     cl.add_argument("frames", nargs="+", type=Path, help="frames.json files from phase0")
 
+    mt = sub.add_parser("match", help="build match.json from an existing phase0 frames.json")
+    mt.add_argument("frames", type=Path, help="frames.json from phase0 (run with --court)")
+    mt.add_argument("--out", type=Path, help="output path (default: match.json next to it)")
+
     args = parser.parse_args()
 
     if args.cmd == "env":
@@ -78,6 +82,17 @@ def main() -> None:
             amp=not args.no_amp,
             render=not args.no_video,
         )
+    elif args.cmd == "match":
+        from clearshot.match_build import build_match
+
+        doc = json.loads(args.frames.read_text())
+        if not doc.get("court"):
+            raise SystemExit(f"{args.frames} has no court corners: rerun phase0 with --court")
+        match = build_match(doc, doc["court"]["corners_px"], match_id=args.frames.parent.name)
+        out = args.out or args.frames.with_name("match.json")
+        out.write_text(json.dumps(match, separators=(",", ":")))
+        shots = sum(len(r["shots"]) for r in match["rallies"])
+        print(f"{out}: {len(match['rallies'])} rallies, {shots} shots")
     elif args.cmd == "clean-shuttle":
         from clearshot.phase0.shuttle_clean import reclean_frames_json
 

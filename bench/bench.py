@@ -12,8 +12,10 @@ The scorecard is printed and saved as bench/scores/<commit>.json ("-dirty" when 
 bench/ or shared/ have uncommitted changes, since then the commit doesn't describe the code
 that ran). With --outputs nothing is saved: those outputs came from some other code.
 
-Today the pipeline is phase0 (shuttle track + person tracks), so hits and landings show as
-"not predicted" until the end-to-end pipeline produces them. Metrics are defined in score.py.
+Today the pipeline is phase0 (shuttle track + person tracks) and match.json (hits, rallies,
+3D fit). Hits are scored from the hit detector itself, run here on frames.json, so a hit still
+counts when its shot couldn't be fitted; landings come from match.json.
+Metrics are defined in score.py.
 """
 
 from __future__ import annotations
@@ -31,6 +33,8 @@ from labels import ClipLabels, load  # noqa: E402
 from score import Prediction, ratio, score_clip  # noqa: E402
 
 from clearshot.court import CourtPlane  # noqa: E402
+from clearshot.hits import detect_hits  # noqa: E402
+from clearshot.phase0.shuttle_clean import from_block  # noqa: E402
 
 VIDEO_EXTS = (".mp4", ".mov", ".mkv")
 
@@ -94,7 +98,20 @@ def prediction(frames_json: Path) -> Prediction:
         p["frame"]: [(q["id"], q["box"]) for q in p["people"] if q.get("id") is not None]
         for p in doc["poses"]
     }
-    return Prediction(shuttle=shuttle, hits=None, landings=None, boxes=boxes)
+    track = from_block(sh)
+    v = doc["video"]
+    hits = detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
+    landings = None
+    match_json = frames_json.with_name("match.json")
+    if match_json.exists():  # landings come from the 3D fit of each rally's last shot
+        match = json.loads(match_json.read_text())
+        landings = [
+            (s["end_frame"], *s["landing"]["p_m"])
+            for r in match["rallies"]
+            for s in r["shots"][-1:]
+            if s.get("landing")
+        ]
+    return Prediction(shuttle=shuttle, hits=[h.frame for h in hits], landings=landings, boxes=boxes)
 
 
 def totals(clips: dict[str, dict]) -> dict:
@@ -117,6 +134,10 @@ def totals(clips: dict[str, dict]) -> dict:
             if hits_known
             else None,
         },
+        "landing": {
+            "matched": total("landing", "matched") if hits_known else None,
+            "labelled": total("landing", "labelled"),
+        },
         "players": {
             "id_switches": total("players", "id_switches"),
             "coverage": ratio(total("players", "matched"), total("players", "boxes")),
@@ -138,9 +159,17 @@ COLUMNS = [
     ("hits P", 8, lambda c: fmt(c["hits"]["precision"])),
     ("hits R", 8, lambda c: fmt(c["hits"]["recall"])),
     ("land cm", 9, lambda c: fmt(c.get("landing", {}).get("mean_error_cm"), pct=False)),
+    ("land n", 8, lambda c: landing_count(c.get("landing"))),
     ("ID sw", 7, lambda c: str(c["players"]["id_switches"])),
     ("boxes", 8, lambda c: fmt(c["players"]["coverage"])),
 ]
+
+
+def landing_count(landing: dict | None) -> str:
+    """matched / labelled, e.g. 0/3: a landing was predicted but not within 0.5 s of a label."""
+    if not landing or landing.get("matched") is None:
+        return "–"
+    return f"{landing['matched']}/{landing['labelled']}"
 
 
 def print_card(rid: str, clips: dict[str, dict], tot: dict) -> None:

@@ -56,3 +56,12 @@ def test_noisy_dots_still_give_landing_and_height_within_centimetres():
             landings.append(landing_error_m(shot, fit))
     assert landings and np.median(landings) < 0.15
     assert np.median(peaks) < 0.10
+
+
+def test_a_warm_started_fit_matches_a_fresh_one():
+    # growing a flight refits it from its fit with fewer dots (shot_finder.py)
+    for _, t, px in list(shots_with_tracks(noise=1.0, rallies=1))[:3]:
+        fresh = fit_shot(CAM, t, px)
+        warm = fit_shot(CAM, t, px, guess=fit_shot(CAM, t[:-5], px[:-5]))
+        assert warm.rmse_px < fresh.rmse_px + 0.1
+        assert np.allclose(warm.p0, fresh.p0, atol=0.05)

@@ -1,0 +1,84 @@
+import numpy as np
+
+from clearshot.physics.camera import Camera
+from clearshot.physics.fit import FitResult
+from clearshot.physics.flight import DEFAULT_K
+from clearshot.physics.synth import synth_match
+from clearshot.shot_finder import Piece, find_pieces, find_rallies, group_rallies
+
+CAM = Camera.look_at()
+FPS = 60.0
+
+
+def track(m: dict):
+    n = m["video"]["frame_count"]
+    x, y = np.full(n, np.nan), np.full(n, np.nan)
+    for d in m["shuttle_track"]:
+        x[d["frame"]], y[d["frame"]] = d["p_px"]
+    return x, y, ~np.isnan(x)
+
+
+def test_finds_the_hits_and_landing_of_a_synthetic_rally():
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)  # 3 shots, 4 s
+    truth = m["rallies"][0]["shots"]
+    rallies = find_rallies(CAM, *track(m), FPS)
+    assert len(rallies) == 1
+    found = [p.start for p in rallies[0].shots]
+    assert len(found) == len(truth)
+    for f, s in zip(found, truth, strict=True):
+        assert abs(f - s["hit_frame"]) <= 2  # within ~0.03 s
+    flight = rallies[0].shots[-1].fit.flight()
+    land = flight.position(flight.t_end)[:2]
+    assert np.hypot(*(land - truth[-1]["landing"]["p_m"])) < 0.5
+
+
+def test_junk_between_rallies_makes_no_rally():
+    # a shuttle held still for 2 s, then carried slowly across the image for 2 s
+    n = 240
+    x = np.r_[np.full(120, 900.0), np.linspace(900, 1100, 120)]
+    y = np.r_[np.full(120, 600.0), np.linspace(600, 590, 120)]
+    x, y = x + np.random.default_rng(0).normal(0, 1, n), y
+    assert find_rallies(CAM, x, y, np.ones(n, bool), FPS) == []
+
+
+def test_a_track_shorter_than_one_flight_gives_no_pieces():
+    x = np.full(5, 900.0)
+    assert find_pieces(CAM, x, x, np.ones(5, bool), FPS) == []
+
+
+def piece(start: int, end: int, over_net: bool) -> Piece:
+    """A shot from the near side: high over the net, or a low push that drops short."""
+    v0 = [0.0, 14.0, 5.0] if over_net else [0.0, 3.0, 0.0]
+    fit = FitResult(p0=np.array([0.0, -4.0, 1.5]), v0=np.array(v0), k=DEFAULT_K, rmse_px=1.0,
+                    n_points=end - start)  # fmt: skip
+    return Piece(start=start, end=end, fit=fit)
+
+
+def test_a_piece_is_a_rally_shot_only_when_it_crosses_the_net_high():
+    assert piece(0, 30, over_net=True).rally_shot
+    assert not piece(0, 30, over_net=False).rally_shot
+    off_court = piece(0, 30, over_net=True)
+    off_court.fit.p0[1] = -11.0  # starts 4 m behind the baseline
+    assert not off_court.rally_shot
+
+
+def test_rally_shots_close_in_time_are_one_rally_with_a_final_shot():
+    pieces = [
+        piece(100, 140, True),
+        piece(140, 180, True),
+        piece(180, 200, False),  # final shot: into the net
+        piece(220, 240, False),  # junk after the rally
+        piece(2000, 2040, True),  # far later: a lone shot, not a rally
+    ]
+    rallies = group_rallies(pieces, FPS)
+    assert len(rallies) == 1
+    assert [p.start for p in rallies[0].shots] == [100, 140, 180]
+
+
+def test_one_missed_shot_does_not_split_a_rally():
+    # a high clear lost off the top of the frame leaves a ~2 s gap between rally shots
+    pieces = [piece(100, 140, True), piece(140, 180, True), piece(300, 340, True)]
+    assert len(group_rallies(pieces, FPS)) == 1
+    pieces[2] = piece(400, 440, True)  # 3.7 s later: more than one flight, so not this rally
+    rallies = group_rallies(pieces, FPS)  # (and alone it is no rally: it is dropped)
+    assert [[p.start for p in r.shots] for r in rallies] == [[100, 140]]

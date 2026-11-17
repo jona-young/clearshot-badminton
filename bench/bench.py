@@ -53,7 +53,13 @@ def run_id() -> str:
     commit = git("rev-parse", "--short", "HEAD") or "nogit"
     # only code that can change the scores counts (e.g. not an edit in web/)
     dirty = git(
-        "status", "--porcelain", "--untracked-files=no", "--", "pipeline", "bench", "shared"
+        "status",
+        "--porcelain",
+        "--untracked-files=no",
+        "--",
+        "pipeline",
+        "bench",
+        "shared",
     )
     return commit + ("-dirty" if dirty else "")
 
@@ -144,7 +150,7 @@ def totals(clips: dict[str, dict]) -> dict:
             "labelled": total("landing", "labelled"),
         },
         "players": {
-            "id_switches": total("players", "id_switches"),
+            "id_switches": total("players", "id_switches") if total("players", "boxes") else None,
             "coverage": ratio(total("players", "matched"), total("players", "boxes")),
         },
     }
@@ -165,7 +171,11 @@ COLUMNS = [
     ("hits R", 8, lambda c: fmt(c["hits"]["recall"])),
     ("land cm", 9, lambda c: fmt(c.get("landing", {}).get("mean_error_cm"), pct=False)),
     ("land n", 8, lambda c: landing_count(c.get("landing"))),
-    ("ID sw", 7, lambda c: str(c["players"]["id_switches"])),
+    (
+        "ID sw",
+        7,
+        lambda c: "–" if c["players"].get("note") else fmt(c["players"]["id_switches"], pct=False),
+    ),
     ("boxes", 8, lambda c: fmt(c["players"]["coverage"])),
 ]
 
@@ -206,7 +216,9 @@ def main() -> None:
     parser.add_argument("--clips", type=Path, default=BENCH / "clips")
     parser.add_argument("--labels", type=Path, default=BENCH / "labels")
     parser.add_argument(
-        "--outputs", type=Path, help="score existing outputs in DIR/<clip>/ instead of running"
+        "--outputs",
+        type=Path,
+        help="score existing outputs in DIR/<clip>/ instead of running",
     )
     parser.add_argument(
         "--rerun", action="store_true", help="run the pipeline even if outputs exist"

@@ -33,3 +33,32 @@ def test_rejects_bad_labels(mutate):
     mutate(data)
     with pytest.raises(ValidationError):
         labels.ClipLabels.model_validate(data)
+
+
+def events_only() -> dict:
+    data = json.loads(EXAMPLE.read_text())
+    data.update(parts=["events"], shuttle=[])
+    data["player_boxes"]["tracks"] = []
+    return data
+
+
+def test_an_events_only_clip_validates_without_shuttle_or_boxes():
+    lab = labels.ClipLabels.model_validate(events_only())
+    assert lab.parts == [labels.Part.events] and lab.shuttle == []
+    # files from before `parts` existed mean everything was labelled
+    assert len(labels.load(EXAMPLE).parts) == 3
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d.update(parts=["shuttle"]),  # events are always labelled
+        lambda d: d.update(shuttle=[[100, 5.0, 5.0]]),
+        lambda d: d["player_boxes"]["tracks"].append({"player_id": "p1", "samples": []}),
+    ],
+)
+def test_events_only_rejects_what_it_says_was_not_labelled(mutate):
+    data = events_only()
+    mutate(data)
+    with pytest.raises(ValidationError):
+        labels.ClipLabels.model_validate(data)

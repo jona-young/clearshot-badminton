@@ -59,6 +59,30 @@ git add bench/labels/<clip>.json bench/labels/wip/<clip>.json
 git commit -m "Bench: labels for clip <clip>"
 ```
 
+## Events-only clips (quick)
+
+Only hits, rally ends and landings: roughly 10 min per minute of video instead of about an
+hour. Enough to score hits, rallies and landings; the scorecard shows the shuttle and player
+columns as `–` for these clips. No CVAT and no pipeline run needed.
+
+1. **Label the events** (labeller): `uv run --project pipeline python bench/shuttle_label.py <clip>`.
+   Play with **p** (**[** / **]** for speed), pause near each hit, step with **left / right**,
+   then **1–4** for the hitter, **e** for the rally end, **Shift + click** for the landing.
+   Shuttle dots don't need reviewing.
+2. **Build the labels**:
+
+   ```bash
+   uv run --project pipeline python bench/build_labels.py <clip> --events-only --format <singles|doubles> --gym <gym> --camera <baseline|corner>
+   ```
+
+   The first time, a window opens to click the 4 court corners on frame 0 (near-left,
+   near-right, far-right, far-left; saved as `bench/clips/<clip>.court.json`). Click them
+   carefully: on 001 a corner 47 px off moved the landing error from ~6 cm to ~70 cm.
+3. **Commit** as below.
+
+Players are named, not boxed: team A (p1, p2) starts on the near side, team B (p3, p4) far;
+in singles p1 near, p2 far.
+
 ## What to label
 
 | Item | Where | Rule |

@@ -25,8 +25,10 @@ Long clean flights cost the most (a 2 s flight is ~120 dots), so a cleaner track
 
 Settings are rough on purpose: bench clip 001 is the only labelled clip, so it is also the
 test set. On 001: all 4 rallies found and no fake ones; half the labelled hits found, 4 in 5
-reported hits real. Most misses are shots whose dots sit on something else (e.g. a high clear
-that leaves the top of the frame), which no flight fits.
+reported hits real. Most missed shots have good dots (11 of 16 have the dot on the shuttle in
+94%+ of frames): their pieces are found, but fail the rally-shot check, probably because one
+camera's depth is ambiguous and the fitted net height comes out wrong. Only 3 of 16 misses
+are mostly dots on something else (a serve, a high shot leaving the frame).
 """
 
 from __future__ import annotations

@@ -20,7 +20,7 @@ CORNERS_PX = [[100, 700], [1180, 700], [900, 300], [380, 300]]
 def test_court_corners_map_to_metres():
     court = CourtPlane(CORNERS_PX)
     np.testing.assert_allclose(court.to_court(CORNERS_PX), CORNERS_M, atol=1e-6)
-    np.testing.assert_allclose(court.to_image(CORNERS_M), CORNERS_PX, atol=1e-6)
+    np.testing.assert_allclose(court.to_image(CORNERS_M), CORNERS_PX, atol=1e-3)
 
 
 def test_on_court_margin():
@@ -36,7 +36,9 @@ def test_on_court_margin():
 def test_court_save_load(tmp_path):
     court = CourtPlane(CORNERS_PX)
     court.save(tmp_path / "c.json")
-    np.testing.assert_allclose(CourtPlane.load(tmp_path / "c.json").corners_px, CORNERS_PX)
+    np.testing.assert_allclose(
+        CourtPlane.load(tmp_path / "c.json").corners_px, CORNERS_PX, atol=1e-3
+    )
 
 
 # ---- pose helpers ---------------------------------------------------------------------

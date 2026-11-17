@@ -98,3 +98,13 @@ def test_events_only_clip_scores_hits_but_not_shuttle_or_players():
     assert card["hits"]["recall"] == 1.0
     assert card["shuttle"]["recall"] is None and card["shuttle"]["predicted"] == 0
     assert card["players"]["coverage"] is None and card["players"]["boxes"] == 0
+
+
+def test_shots_between_rallies_and_rally_starts_are_counted():
+    serve = EXAMPLE.rallies[0].hits[0].frame
+    pred = perfect()
+    pred.hits = pred.hits + [serve + 2000]  # a shot long after the rally: between rallies
+    pred.rally_starts = [serve + 10, serve + 2000]  # one real start (0.17 s late), one extra
+    card = score_clip(EXAMPLE, pred, identity)
+    assert card["hits"]["between"] == 1 and card["hits"]["precision"] == 1.0
+    assert card["rallies"] == {"matched": 1, "labelled": len(EXAMPLE.rallies), "found": 2}

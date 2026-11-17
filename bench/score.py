@@ -9,7 +9,10 @@ Metrics (all restricted to rallies, serve to rally end, because only those frame
             shuttle is hidden, or far from it, is wrong)
   hits      greedy one-to-one matching within +-0.1 s; precision and recall. Predicted hits
             between rallies are ignored (nothing is labelled there; people pass the shuttle
-            back to the server), except in the 0.5 s before a serve
+            back to the server), except in the 0.5 s before a serve; they are counted
+            separately as "between", since a pipeline should report no shots there
+  rallies   rally starts: a found rally starting within +-0.5 s of a labelled serve; found
+            rallies that match none are extra (e.g. started by the shuttle passed back)
   landing   landings matched within +-0.5 s (the fitted landing time is rougher than a hit's),
             error in cm on the court floor (static cameras only)
   players   ID switches: along each labelled player, how often the predicted id under them
@@ -36,6 +39,7 @@ class Prediction:
     shuttle: dict[int, tuple[float, float]]  # frame -> (x, y); missing = not seen
     hits: list[int] | None = None  # frames
     landings: list[tuple[int, float, float]] | None = None  # (frame, x, y) on the court, metres
+    rally_starts: list[int] | None = None  # frames
     boxes: dict[int, list[tuple[int, list[float]]]] = field(default_factory=dict)
     """frame -> [(track id, [x1, y1, x2, y2]), ...] on the frames the pipeline sampled"""
 
@@ -130,7 +134,22 @@ def score_hits(labels, pred: Prediction) -> dict:
         "matched": len(m),
         "predicted": len(inside),
         "labelled": len(truth),
+        "between": len(pred.hits) - len(inside),
     }
+
+
+# ---- rallies -----------------------------------------------------------------------------
+
+RALLY_START_TOL_S = 0.5
+
+
+def score_rallies(labels, pred: Prediction) -> dict:
+    serves = [r.hits[0].frame for r in labels.rallies]
+    if pred.rally_starts is None:
+        return {"matched": None, "labelled": len(serves), "found": None, "note": "not predicted"}
+    tol = max(1, round(RALLY_START_TOL_S * labels.clip.fps))
+    m = match_frames(serves, pred.rally_starts, tol)
+    return {"matched": len(m), "labelled": len(serves), "found": len(pred.rally_starts)}
 
 
 # ---- landings ----------------------------------------------------------------------------
@@ -210,6 +229,7 @@ def score_clip(labels, pred: Prediction, to_court) -> dict:
     return {
         "shuttle": score_shuttle(labels, pred),
         "hits": score_hits(labels, pred),
+        "rallies": score_rallies(labels, pred),
         "landing": score_landings(labels, pred, to_court),
         "players": score_players(labels, pred),
     }

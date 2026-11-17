@@ -28,6 +28,11 @@ from clearshot.physics.flight import DEFAULT_K, GRAVITY, simulate
 K_BOUNDS = (0.12, 0.35)  # 1/m: terminal speeds ~5.3-9 m/s, wider than real shuttles
 FIT_K_MIN_S = 0.8  # shorter shots don't curve enough to tell drag apart from speed
 START_HEIGHTS_M = (0.6, 1.5, 2.6)  # contact heights to try: low lift, drive, overhead
+# A shot's start can be pulled toward where the hitter stands (start_xy): one camera can't see
+# depth, and a few dots after a hit fit flights at many depths almost equally well. Being
+# START_SIGMA_M away from start_xy costs as much as one dot START_WEIGHT_PX off its flight.
+START_SIGMA_M = 1.0  # feet-to-shuttle reach plus the error of the feet position
+START_WEIGHT_PX = 5.0
 
 
 @dataclass
@@ -101,25 +106,47 @@ def initial_guess(cam: Camera, t: np.ndarray, px: np.ndarray, z0: float) -> np.n
     return np.concatenate([p_start, v0])
 
 
+def height_near(cam: Camera, px: np.ndarray, xy: np.ndarray) -> float:
+    """Height of the point on pixel px's ray that passes closest above court point xy."""
+    d = cam.R.T @ np.linalg.inv(cam.K) @ np.array([px[0], px[1], 1.0])
+    c = cam.position
+    s = float((np.asarray(xy) - c[:2]) @ d[:2] / (d[:2] @ d[:2]))
+    return float(np.clip(c[2] + s * d[2], 0.3, 3.5))
+
+
 def fit_shot(
-    cam: Camera, t: np.ndarray, px: np.ndarray, guess: FitResult | None = None
+    cam: Camera,
+    t: np.ndarray,
+    px: np.ndarray,
+    guess: FitResult | None = None,
+    start_xy: np.ndarray | None = None,
 ) -> FitResult:
     """t: seconds since the hit for each dot (ascending, t[0] may be > 0); px: (n, 2).
     guess: a fit of nearly the same dots (e.g. one dot fewer). The fit then starts from it
-    alone instead of from START_HEIGHTS_M, which is ~3x faster."""
+    alone instead of from START_HEIGHTS_M, which is ~3x faster.
+    start_xy: where the hitter stands on the court (m), if known; pulls the start toward it."""
     t, px = np.asarray(t, float), np.asarray(px, float)
     fit_k = t[-1] - t[0] >= FIT_K_MIN_S
+    pull = START_WEIGHT_PX / START_SIGMA_M
 
-    def residuals(params: np.ndarray) -> np.ndarray:
+    def dots(params: np.ndarray) -> np.ndarray:
         k = params[6] if fit_k else DEFAULT_K
         proj = cam.project(fly(params[:3], params[3:6], k, t))
         return (proj - px).ravel()
+
+    def residuals(params: np.ndarray) -> np.ndarray:
+        if start_xy is None:
+            return dots(params)
+        return np.concatenate([dots(params), (params[:2] - start_xy) * pull])
 
     best = None
     if guess is not None:
         starts = [np.concatenate([guess.p0, guess.v0])]
     else:
-        starts = [initial_guess(cam, t, px, z0) for z0 in START_HEIGHTS_M]
+        heights = list(START_HEIGHTS_M)
+        if start_xy is not None:  # also start right above the hitter
+            heights.insert(0, height_near(cam, px[0], start_xy))
+        starts = [initial_guess(cam, t, px, z0) for z0 in heights]
     for x0 in starts:
         lo = [-10, -12, 0.0, -60, -60, -60]
         hi = [10, 12, 4.0, 60, 60, 60]
@@ -133,7 +160,7 @@ def fit_shot(
         if best is None or r.cost < best.cost:
             best = r
     p = best.x
-    rmse = float(np.sqrt(np.mean(residuals(p).reshape(-1, 2) ** 2) * 2))
+    rmse = float(np.sqrt(np.mean(dots(p).reshape(-1, 2) ** 2) * 2))
     return FitResult(
         p0=p[:3], v0=p[3:6], k=float(p[6]) if fit_k else DEFAULT_K, rmse_px=rmse, n_points=len(t)
     )
@@ -146,6 +173,7 @@ def fit_shot_robust(
     outlier_px: float = 15.0,
     min_keep: float = 0.6,
     guess: FitResult | None = None,
+    start_xy: np.ndarray | None = None,
 ) -> tuple[FitResult, np.ndarray] | tuple[None, None]:
     """fit_shot, then drop dots that sit more than outlier_px off the fitted flight (another
     shuttle, a bad detection) and fit again, up to twice. Returns the fit and a mask of the
@@ -158,7 +186,7 @@ def fit_shot_robust(
     for _ in range(3):
         if keep.sum() < 8:
             return None, None
-        fit = fit_shot(cam, t[keep], px[keep], guess=guess)
+        fit = fit_shot(cam, t[keep], px[keep], guess=guess, start_xy=start_xy)
         err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
         new_keep = err <= outlier_px
         if (new_keep == keep).all():

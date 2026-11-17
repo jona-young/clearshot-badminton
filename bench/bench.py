@@ -134,6 +134,10 @@ def totals(clips: dict[str, dict]) -> dict:
             if hits_known
             else None,
         },
+        "landing": {
+            "matched": total("landing", "matched") if hits_known else None,
+            "labelled": total("landing", "labelled"),
+        },
         "players": {
             "id_switches": total("players", "id_switches"),
             "coverage": ratio(total("players", "matched"), total("players", "boxes")),
@@ -155,9 +159,17 @@ COLUMNS = [
     ("hits P", 8, lambda c: fmt(c["hits"]["precision"])),
     ("hits R", 8, lambda c: fmt(c["hits"]["recall"])),
     ("land cm", 9, lambda c: fmt(c.get("landing", {}).get("mean_error_cm"), pct=False)),
+    ("land n", 8, lambda c: landing_count(c.get("landing"))),
     ("ID sw", 7, lambda c: str(c["players"]["id_switches"])),
     ("boxes", 8, lambda c: fmt(c["players"]["coverage"])),
 ]
+
+
+def landing_count(landing: dict | None) -> str:
+    """matched / labelled, e.g. 0/3: a landing was predicted but not within 0.5 s of a label."""
+    if not landing or landing.get("matched") is None:
+        return "–"
+    return f"{landing['matched']}/{landing['labelled']}"
 
 
 def print_card(rid: str, clips: dict[str, dict], tot: dict) -> None:

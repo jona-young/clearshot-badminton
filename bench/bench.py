@@ -12,9 +12,9 @@ The scorecard is printed and saved as bench/scores/<commit>.json ("-dirty" when 
 bench/ or shared/ have uncommitted changes, since then the commit doesn't describe the code
 that ran). With --outputs nothing is saved: those outputs came from some other code.
 
-Today the pipeline is phase0 (shuttle track + person tracks) and match.json (hits, rallies,
-3D fit). Hits are scored from the hit detector itself, run here on frames.json, so a hit still
-counts when its shot couldn't be fitted; landings come from match.json.
+Today the pipeline is phase0 (shuttle track + person tracks) and match.json (shots, rallies,
+3D fit). Hits are the shots' hit frames in match.json, and landings its rallies' last shots.
+Outputs without a match.json fall back to the old 2D hit detector, run here on frames.json.
 Metrics are defined in score.py.
 """
 
@@ -98,20 +98,25 @@ def prediction(frames_json: Path) -> Prediction:
         p["frame"]: [(q["id"], q["box"]) for q in p["people"] if q.get("id") is not None]
         for p in doc["poses"]
     }
-    track = from_block(sh)
-    v = doc["video"]
-    hits = detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
     landings = None
     match_json = frames_json.with_name("match.json")
-    if match_json.exists():  # landings come from the 3D fit of each rally's last shot
+    if match_json.exists():  # hits and landings (the last shot's 3D fit) of each rally
         match = json.loads(match_json.read_text())
+        hits = [s["hit_frame"] for r in match["rallies"] for s in r["shots"]]
         landings = [
             (s["end_frame"], *s["landing"]["p_m"])
             for r in match["rallies"]
             for s in r["shots"][-1:]
             if s.get("landing")
         ]
-    return Prediction(shuttle=shuttle, hits=[h.frame for h in hits], landings=landings, boxes=boxes)
+    else:
+        v = doc["video"]
+        track = from_block(sh)
+        hits = [
+            h.frame
+            for h in detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
+        ]
+    return Prediction(shuttle=shuttle, hits=hits, landings=landings, boxes=boxes)
 
 
 def totals(clips: dict[str, dict]) -> dict:

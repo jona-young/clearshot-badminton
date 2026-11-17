@@ -23,9 +23,9 @@ from datetime import UTC, datetime
 import numpy as np
 
 import clearshot
-from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M
+from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M, CourtPlane
 from clearshot.phase0.shuttle_clean import from_block
-from clearshot.physics.calibrate import calibrate
+from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
 from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
@@ -76,8 +76,13 @@ def match_format(poses: list[dict]) -> str:
 # ---- all together ------------------------------------------------------------------------
 
 
-def build_match(doc: dict, corners_px, match_id: str, git_commit: str | None = None) -> dict:
-    """doc: phase0 frames.json; corners_px: the 4 clicked corners. Returns a match dict."""
+def build_match(
+    doc: dict, court: CourtPlane | list, match_id: str, git_commit: str | None = None
+) -> dict:
+    """doc: phase0 frames.json; court: the clicked court points (a CourtPlane), or the 4
+    corners as a list. Returns a match dict."""
+    if not isinstance(court, CourtPlane):
+        court = CourtPlane(court)
     v = doc["video"]
     fps, width, height, n = v["fps"], v["width"], v["height"], v["frame_count"]
     track = from_block(doc["shuttle"])
@@ -85,7 +90,7 @@ def build_match(doc: dict, corners_px, match_id: str, git_commit: str | None = N
     fmt = match_format(doc["poses"])
 
     # 1. camera
-    cam, reproj = calibrate(corners_px, width, height)
+    cam, reproj = calibrate_court(court, width, height)
 
     # 2-4. shots and rallies, found by growing 3D flights
     rallies_out = []
@@ -163,7 +168,7 @@ def build_match(doc: dict, corners_px, match_id: str, git_commit: str | None = N
             "width_m": COURT_WIDTH_M,
             "net_height_m": NET_HEIGHT_POSTS_M,
             "calibration": {
-                "image_corners_px": [r(p, 2) for p in np.asarray(corners_px, float)],
+                "image_corners_px": [r(p, 2) for p in court.corners_px],  # may be off-image
                 "camera_matrix": cam.K.tolist(),
                 "dist_coeffs": [0.0] * 5,
                 "rvec": r(cam.rvec, 6),

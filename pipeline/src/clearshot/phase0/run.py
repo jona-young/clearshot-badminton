@@ -287,6 +287,14 @@ def run(
     (out_dir / "frames.json").write_text(json.dumps(doc, separators=(",", ":")))
     timer.add("write json", t0)
 
+    if court is not None:  # the rest of the pipeline needs the corners for the camera
+        from clearshot.match_build import build_match
+
+        t0 = time.perf_counter()
+        match = build_match(doc, court.corners_px, match_id=video.stem)
+        (out_dir / "match.json").write_text(json.dumps(match, separators=(",", ":")))
+        timer.add("match (hits, 3D fit)", t0)
+
     if render:
         t0 = time.perf_counter()
         render_video(info, n, track, poses, court, out_dir / "annotated.mp4")

@@ -109,6 +109,7 @@ def prediction(frames_json: Path) -> Prediction:
     if match_json.exists():  # hits and landings (the last shot's 3D fit) of each rally
         match = json.loads(match_json.read_text())
         hits = [s["hit_frame"] for r in match["rallies"] for s in r["shots"]]
+        rally_starts = [r["start_frame"] for r in match["rallies"]]
         landings = [
             (s["end_frame"], *s["landing"]["p_m"])
             for r in match["rallies"]
@@ -116,13 +117,16 @@ def prediction(frames_json: Path) -> Prediction:
             if s.get("landing")
         ]
     else:
+        rally_starts = None
         v = doc["video"]
         track = from_block(sh)
         hits = [
             h.frame
             for h in detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
         ]
-    return Prediction(shuttle=shuttle, hits=hits, landings=landings, boxes=boxes)
+    return Prediction(
+        shuttle=shuttle, hits=hits, landings=landings, boxes=boxes, rally_starts=rally_starts
+    )
 
 
 def totals(clips: dict[str, dict]) -> dict:
@@ -144,6 +148,12 @@ def totals(clips: dict[str, dict]) -> dict:
             "recall": ratio(total("hits", "matched"), total("hits", "labelled"))
             if hits_known
             else None,
+            "between": total("hits", "between") if hits_known else None,
+        },
+        "rallies": {
+            "matched": total("rallies", "matched") if hits_known else None,
+            "labelled": total("rallies", "labelled"),
+            "found": total("rallies", "found") if hits_known else None,
         },
         "landing": {
             "matched": total("landing", "matched") if hits_known else None,
@@ -169,6 +179,8 @@ COLUMNS = [
     ("err px", 8, lambda c: fmt(c["shuttle"].get("median_error_px"), pct=False)),
     ("hits P", 8, lambda c: fmt(c["hits"]["precision"])),
     ("hits R", 8, lambda c: fmt(c["hits"]["recall"])),
+    ("between", 9, lambda c: fmt(c["hits"].get("between"), pct=False)),
+    ("rallies", 9, lambda c: rally_count(c.get("rallies"))),
     ("land cm", 9, lambda c: fmt(c.get("landing", {}).get("mean_error_cm"), pct=False)),
     ("land n", 8, lambda c: landing_count(c.get("landing"))),
     (
@@ -178,6 +190,14 @@ COLUMNS = [
     ),
     ("boxes", 8, lambda c: fmt(c["players"]["coverage"])),
 ]
+
+
+def rally_count(rallies: dict | None) -> str:
+    """Rally starts matched / labelled, plus extra rallies found: e.g. 3/4 +1."""
+    if not rallies or rallies.get("matched") is None:
+        return "–"
+    extra = rallies["found"] - rallies["matched"]
+    return f"{rallies['matched']}/{rallies['labelled']}" + (f" +{extra}" if extra else "")
 
 
 def landing_count(landing: dict | None) -> str:
@@ -196,7 +216,9 @@ def print_card(rid: str, clips: dict[str, dict], tot: dict) -> None:
         print(f"{name:<8}" + "".join(f"{get(c):>{w}}" for _, w, get in COLUMNS))
     print(
         "\nshuttle R/P: recall (detection rate) / precision inside rallies, within 1% of width; "
-        "err: median px of correct ones.\nhits: within 0.1 s. land: mean landing error. "
+        "err: median px of correct ones.\nhits: within 0.1 s. between: shots reported between "
+        "rallies (should be 0). rallies: starts within 0.5 s of a serve / labelled, +extra.\n"
+        "land: mean landing error. "
         "ID sw: predicted id changes along each labelled player; boxes: labelled boxes matched."
     )
     notes = {

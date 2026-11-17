@@ -111,13 +111,13 @@ def resolve_court(info: VideoInfo, court_path: Path | None) -> CourtPlane | None
         return None
     if court_path.exists():
         return CourtPlane.load(court_path)
-    from clearshot.phase0.court_picker import pick_corners
+    from clearshot.phase0.court_picker import pick_points
 
-    print(f"{court_path} not found: opening the corner picker", file=sys.stderr)
-    corners = pick_corners(read_frame(info, info.start))
-    if corners is None:
+    print(f"{court_path} not found: opening the court picker", file=sys.stderr)
+    points = pick_points(read_frame(info, info.start))
+    if points is None:
         raise SystemExit("court picking cancelled")
-    court = CourtPlane(corners)
+    court = CourtPlane(points)
     court_path.parent.mkdir(parents=True, exist_ok=True)
     court.save(court_path)
     print(f"saved {court_path}", file=sys.stderr)
@@ -283,12 +283,7 @@ def run(
             "pose": "RTMPose-m body7 256x192 (OpenMMLab ONNX)",
             "tracker": "greedy IoU (phase 0 only)",
         },
-        "court": None
-        if court is None
-        else {
-            "corner_order": ["near-left", "near-right", "far-right", "far-left"],
-            "corners_px": court.corners_px.round(1).tolist(),
-        },  # fmt: skip
+        "court": None if court is None else court.to_dict(),
         "shuttle": to_block(track, info.start),
         "shuttle_raw": to_block(inpainted, info.start),  # before cleaning
         # every shuttle-like spot per frame, [x_px, y_px, peak], strongest first
@@ -300,11 +295,11 @@ def run(
     (out_dir / "frames.json").write_text(json.dumps(doc, separators=(",", ":")))
     timer.add("write json", t0)
 
-    if court is not None:  # the rest of the pipeline needs the corners for the camera
+    if court is not None:  # the rest of the pipeline needs the court points for the camera
         from clearshot.match_build import build_match
 
         t0 = time.perf_counter()
-        match = build_match(doc, court.corners_px, match_id=video.stem)
+        match = build_match(doc, court, match_id=video.stem)
         (out_dir / "match.json").write_text(json.dumps(match, separators=(",", ":")))
         timer.add("match (hits, 3D fit)", t0)
 

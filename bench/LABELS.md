@@ -75,9 +75,12 @@ columns as `–` for these clips. No CVAT and no pipeline run needed.
    uv run --project pipeline python bench/build_labels.py <clip> --events-only --format <singles|doubles> --gym <gym> --camera <baseline|corner>
    ```
 
-   The first time, a window opens to click the 4 court corners on frame 0 (near-left,
-   near-right, far-right, far-left; saved as `bench/clips/<clip>.court.json`). Click them
-   carefully: on 001 a corner 47 px off moved the landing error from ~6 cm to ~70 cm.
+   The first time, a window opens to click court points on frame 0 (saved as
+   `bench/clips/<clip>.court.json`). The map on the right highlights the point to click
+   next; press **Tab** to skip one that's cut off or hidden. Any 4+ points work: when the
+   near corners are cut off, use the near service lines instead. Once 4 fit, the whole court
+   is drawn over the frame; its lines should sit on the painted ones. Click carefully: on
+   001 a corner 47 px off moved the landing error from ~6 cm to ~70 cm.
 3. **Commit** as below.
 
 Players are named, not boxed: team A (p1, p2) starts on the near side, team B (p3, p4) far;
@@ -87,7 +90,7 @@ in singles p1 near, p2 far.
 
 | Item | Where | Rule |
 | --- | --- | --- |
-| Court corners | CVAT, frame 0 | 4 outer doubles corners: near-left, near-right, far-right, far-left (as seen from the camera). |
+| Court corners | CVAT, frame 0 | 4 outer doubles corners: near-left, near-right, far-right, far-left (as seen from the camera). If a corner is cut off, don't guess it: click court points in the window from step 2 of the events-only route, which works out the hidden corners. |
 | Players | CVAT | One track per person, same `id` all clip. Team A starts on the near side. Doubles `p1`/`p2` = A, `p3`/`p4` = B; singles `p1`, `p2`. Box the body, not the racket. Only every 5th frame is kept, so adjust where the box clearly drifts or the motion changes, not on a schedule. |
 | Shuttle | Labeller | Only inside rallies (serve to rally end), every frame: click it, or mark it not visible. Never background shuttles. Frames between rallies are ignored. |
 | Hits | Labeller | Frame closest to racket contact, and who hit it. The serve is the first hit and starts the rally. |

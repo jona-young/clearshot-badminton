@@ -221,17 +221,17 @@ def court_corners(clip: str) -> list[list[float]]:
 
     path = BENCH / "clips" / f"{clip}.court.json"
     if not path.exists():
-        from clearshot.phase0.court_picker import pick_corners
+        from clearshot.phase0.court_picker import pick_points
 
         cap = cv2.VideoCapture(str(BENCH / "clips" / f"{clip}.mp4"))
         ok, frame = cap.read()
         cap.release()
         if not ok:
             raise SystemExit(f"could not read frame 0 of {clip}.mp4")
-        corners = pick_corners(frame)
-        if corners is None:
-            raise SystemExit("no corners clicked: not written")
-        CourtPlane(corners).save(path)
+        points = pick_points(frame)
+        if points is None:
+            raise SystemExit("no court points clicked: not written")
+        CourtPlane(points).save(path)
         print(f"saved {path}")
     return CourtPlane.load(path).corners_px.round(1).tolist()
 

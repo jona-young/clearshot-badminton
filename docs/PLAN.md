@@ -21,7 +21,7 @@ Steps 5–7 are the owner's (manual); steps 8–9 are built by Claude Code and c
 8. Benchmark harness (`bench/bench.py`): define the label format now; real scores once 2–3 clips are labelled.
 9. Crude end-to-end pipeline, built in this order:
    - a. 3D trajectory fit, tested against `clearshot simulate` data
-   - b. calibration (4 corners → full camera model)
+   - b. calibration (any 4+ court points → full camera model)
    - c. track cleaning and hit detection
    - d. stats and match JSON output
 10. One Docker image running locally and on RunPod.
@@ -76,7 +76,7 @@ Every stage uses a permissively licensed model or your own code, so the whole pi
 
 | Stage | Approach | License | Output |
 | --- | --- | --- | --- |
-| 1. Court calibration | User taps 4 court corners; OpenCV `solvePnP` | Apache 2.0 (OpenCV) | Camera position and angle; 3D-to-pixel projection |
+| 1. Court calibration | User taps 4+ points where court lines cross (corners or service lines); OpenCV `solvePnP` | Apache 2.0 (OpenCV) | Camera position and angle; 3D-to-pixel projection |
 | 2. Player detection | RTMDet + ByteTrack, filtered by feet inside court bounds + 1–2 m | Apache 2.0 / MIT | Stable IDs for 2–4 on-court players |
 | 3. Pose | RTMPose at 10–15 fps | Apache 2.0 | 17 keypoints per player per frame |
 | 4. Shuttle tracking | TrackNetV3, fine-tuned on your gym footage | MIT | 2D shuttle pixel per frame + confidence |
@@ -162,7 +162,7 @@ The first month sets up the two things that are painful to add later, a benchmar
 
 - [ ] Consent form reviewed by a lawyer, signed by everyone filmed (parent or guardian for under-18s).
 - [ ] Sign up 3–5 partner clubs; agree on filming nights.
-- [ ] Filming guide v0: tripod 3–4 m, 1080p at 60 fps, behind the baseline or in the corner gap, all 4 court corners visible.
+- [ ] Filming guide v0: tripod 3–4 m, 1080p at 60 fps, behind the baseline or in the corner gap, at least the 2 far corners and both ends of the near long service line visible (all 4 corners is best).
 
 **Pipeline and infrastructure**
 

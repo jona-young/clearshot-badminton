@@ -33,6 +33,7 @@ are mostly dots on something else (a serve, a high shot leaving the frame).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -93,15 +94,25 @@ class Piece:
 # ---- 1. pieces ---------------------------------------------------------------------------
 
 
+# frame, shuttle pixel at that frame -> where the hitter stands on the court (m), or None
+HitterAt = Callable[[int, np.ndarray], "np.ndarray | None"]
+
+
 def _fit(
-    cam: Camera, frames: np.ndarray, px: np.ndarray, fps: float, guess: FitResult | None = None
+    cam: Camera,
+    frames: np.ndarray,
+    px: np.ndarray,
+    fps: float,
+    guess: FitResult | None = None,
+    start_xy: np.ndarray | None = None,
 ) -> FitResult | None:
     """One flight through these dots, or None if they don't make one (well enough).
-    guess: the fit of the same flight with fewer dots, to start from (faster)."""
+    guess: the fit of the same flight with fewer dots, to start from (faster).
+    start_xy: where the hitter stands, to pull the flight's start toward."""
     if len(frames) < MIN_DOTS:
         return None
     t = (frames - frames[0]) / fps
-    fit, keep = fit_shot_robust(cam, t, px, guess=guess)
+    fit, keep = fit_shot_robust(cam, t, px, guess=guess, start_xy=start_xy)
     if fit is None or keep.mean() < MIN_KEEP:
         return None
     err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
@@ -113,7 +124,12 @@ def _fit(
 
 
 def find_pieces(
-    cam: Camera, x: np.ndarray, y: np.ndarray, vis: np.ndarray, fps: float
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt | None = None,
 ) -> list[Piece]:
     """Grow flights along the whole track. Each piece starts where the previous one stopped
     fitting (a hit), or, after a stretch that fits nothing, at the first frame that fits."""
@@ -126,7 +142,8 @@ def find_pieces(
     while i + MIN_DOTS <= len(frames):
         s = frames[i]
         j = i + MIN_DOTS  # dots [i, j) are in the flight
-        fit = _fit(cam, frames[i:j], px_all[i:j], fps)
+        xy = hitter_at(int(s), px_all[i]) if hitter_at else None
+        fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy)
         if fit is None or frames[j - 1] - s > max_len:
             i = int(np.searchsorted(frames, s + skip))
             continue
@@ -138,14 +155,14 @@ def find_pieces(
                 unchecked += 1
                 j += 1
                 continue
-            new = _fit(cam, frames[i : j + 1], px_all[i : j + 1], fps, guess=fit)
+            new = _fit(cam, frames[i : j + 1], px_all[i : j + 1], fps, guess=fit, start_xy=xy)
             if new is None:
                 break
             fit, unchecked = new, 0
             j += 1
         # The stored fit covers every dot of the piece and starts fresh: a warm-started fit
         # can settle on a worse flight (e.g. the wrong net height), which matters downstream.
-        fit = _fit(cam, frames[i:j], px_all[i:j], fps) or fit
+        fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy) or fit
         pieces.append(Piece(start=int(s), end=int(frames[j - 1]), fit=fit))
         i = j - 1  # the last dot that fit is where the next flight starts (the hit)
     return pieces

@@ -12,6 +12,11 @@ Inputs:
 Rallies run from their first hit (the serve) to their rally end. Every frame inside a rally must
 have been reviewed in the labeller; if not, nothing is written and the frames are listed.
 Shuttle points between rallies are ignored. The result is checked with bench/labels.py.
+
+--events-only: only hits, rally ends and landings (about 10 min per minute of video, against
+about an hour for everything). No CVAT and no shuttle review: the court corners come from
+bench/clips/<clip>.court.json (a window opens to click them if it doesn't exist), players are
+p1/p2 (team A, near side at the start) and p3/p4 (team B), or p1/p2 in singles.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ import cv2
 
 BENCH = Path(__file__).resolve().parent
 sys.path.insert(0, str(BENCH))
-from labels import ClipLabels  # noqa: E402
+from labels import ClipLabels, Part  # noqa: E402
 
 CORNERS = ["near-left", "near-right", "far-right", "far-left"]
 STRIDE = 5
@@ -88,21 +93,31 @@ def build(args) -> dict:
     wip = json.loads((BENCH / "labels" / "wip" / f"{clip}.json").read_text())
     cap = cv2.VideoCapture(str(BENCH / "clips" / f"{clip}.mp4"))
     fps = cap.get(cv2.CAP_PROP_FPS)
-    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    w, h = (
+        int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+        int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+    )
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     cap.release()
     if n != wip["frame_count"]:
         raise SystemExit(f"labeller file has {wip['frame_count']} frames, the clip has {n}")
-    tracks = cvat_tracks(args.task or clip)
     problems: list[str] = []
-
-    # Court corners: CVAT holds the corrected ones.
-    corner = {t["attrs"].get("name"): at(t["shapes"], 0) for t in tracks if t["label"] == "corner"}
-    if missing := [c for c in CORNERS if not corner.get(c)]:
-        problems.append(f"CVAT has no corner on frame 0 for: {', '.join(missing)}")
+    if args.events_only:
+        tracks = []
+        corner = dict(zip(CORNERS, court_corners(clip), strict=True))
+        ids = ["p1", "p2"] if args.format == "singles" else ["p1", "p2", "p3", "p4"]
+        players = {pid: {"team": "A" if pid in ("p1", "p2") else "B", "boxes": {}} for pid in ids}
+    else:
+        tracks = cvat_tracks(args.task or clip)
+        # Court corners: CVAT holds the corrected ones.
+        corner = {
+            t["attrs"].get("name"): at(t["shapes"], 0) for t in tracks if t["label"] == "corner"
+        }
+        if missing := [c for c in CORNERS if not corner.get(c)]:
+            problems.append(f"CVAT has no corner on frame 0 for: {', '.join(missing)}")
+        players = {}
 
     # Players: every CVAT track with the same id is one player (drafts may be split in pieces).
-    players: dict[str, dict] = {}
     for t in tracks:
         if t["label"] != "player":
             continue
@@ -145,9 +160,12 @@ def build(args) -> dict:
     if stray := sorted(set(landings) - used):
         problems.append(f"landings outside any rally (or before its last hit): frames {stray}")
 
+    if bad := sorted({p for _, p in hits} - set(players)):
+        problems.append(f"hits by players who aren't in this clip: {bad}")
+
     # Shuttle: only inside rallies, and every frame there must be reviewed.
     shuttle, unreviewed = [], []
-    for r in rallies:
+    for r in [] if args.events_only else rallies:
         for f in range(r["hits"][0]["frame"], r["end_frame"] + 1):
             if not wip["reviewed"][f]:
                 unreviewed.append(f)
@@ -160,9 +178,11 @@ def build(args) -> dict:
         raise SystemExit("not written:\n  " + "\n  ".join(problems))
 
     fmt = "singles" if len(players) == 2 else "doubles"
+    parts = [Part.events] if args.events_only else [Part.events, Part.shuttle, Part.players]
     return {
         "kind": "clearshot.bench.labels",
         "version": 1,
+        "parts": [str(p) for p in parts],
         "clip": {
             "name": clip,
             "gym": args.gym,
@@ -188,9 +208,32 @@ def build(args) -> dict:
                     ],
                 }
                 for pid in sorted(players)
+                if not args.events_only
             ],
         },
     }
+
+
+def court_corners(clip: str) -> list[list[float]]:
+    """The clip's court corners from bench/clips/<clip>.court.json; if it doesn't exist, click
+    them on frame 0 (same window as phase0 --court) and save it."""
+    from clearshot.court import CourtPlane
+
+    path = BENCH / "clips" / f"{clip}.court.json"
+    if not path.exists():
+        from clearshot.phase0.court_picker import pick_corners
+
+        cap = cv2.VideoCapture(str(BENCH / "clips" / f"{clip}.mp4"))
+        ok, frame = cap.read()
+        cap.release()
+        if not ok:
+            raise SystemExit(f"could not read frame 0 of {clip}.mp4")
+        corners = pick_corners(frame)
+        if corners is None:
+            raise SystemExit("no corners clicked: not written")
+        CourtPlane(corners).save(path)
+        print(f"saved {path}")
+    return CourtPlane.load(path).corners_px.round(1).tolist()
 
 
 def ranges(frames: list[int]) -> str:
@@ -211,7 +254,19 @@ def main() -> None:
     parser.add_argument("--camera", required=True, choices=["baseline", "corner"])
     parser.add_argument("--tags", nargs="*", default=[], help="hard conditions, e.g. bright-light")
     parser.add_argument("--task", help="CVAT task name (default: the clip name)")
+    parser.add_argument(
+        "--events-only",
+        action="store_true",
+        help="only hits, rally ends and landings: no CVAT, no shuttle review (see above)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["singles", "doubles"],
+        help="singles or doubles (--events-only)",
+    )
     args = parser.parse_args()
+    if args.events_only and not args.format:
+        parser.error("--events-only needs --format singles or doubles")
 
     doc = build(args)
     labels = ClipLabels.model_validate(doc)  # the same check bench.py will use
@@ -222,6 +277,7 @@ def main() -> None:
         f"wrote {out}: {len(labels.rallies)} rallies, {shots} hits, "
         f"{sum(r.landing is not None for r in labels.rallies)} landings, "
         f"{len(labels.shuttle)} shuttle points, {len(labels.players)} players"
+        + (" (events only)" if args.events_only else "")
     )
 
 

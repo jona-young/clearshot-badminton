@@ -10,7 +10,8 @@ Metrics (all restricted to rallies, serve to rally end, because only those frame
   hits      greedy one-to-one matching within +-0.1 s; precision and recall. Predicted hits
             between rallies are ignored (nothing is labelled there; people pass the shuttle
             back to the server), except in the 0.5 s before a serve
-  landing   matched landings, error in cm on the court floor (static cameras only)
+  landing   landings matched within +-0.5 s (the fitted landing time is rougher than a hit's),
+            error in cm on the court floor (static cameras only)
   players   ID switches: along each labelled player, how often the predicted id under them
             changes (boxes matched at IoU >= 0.5), plus how many labelled boxes were matched
 """
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 HIT_TOL_S = 0.1
+LANDING_TOL_S = 0.5
 SHUTTLE_TOL_FRAC = 0.01  # 1% of image width: 19 px at 1080p
 BOX_IOU = 0.5
 
@@ -33,7 +35,7 @@ class Prediction:
 
     shuttle: dict[int, tuple[float, float]]  # frame -> (x, y); missing = not seen
     hits: list[int] | None = None  # frames
-    landings: list[tuple[int, float, float]] | None = None  # (frame, x, y)
+    landings: list[tuple[int, float, float]] | None = None  # (frame, x, y) on the court, metres
     boxes: dict[int, list[tuple[int, list[float]]]] = field(default_factory=dict)
     """frame -> [(track id, [x1, y1, x2, y2]), ...] on the frames the pipeline sampled"""
 
@@ -116,7 +118,8 @@ def score_hits(labels, pred: Prediction) -> dict:
 
 
 def score_landings(labels, pred: Prediction, to_court) -> dict:
-    """to_court maps pixel points (n, 2) to court metres (n, 2), from the labelled corners."""
+    """Labelled landings are pixels, predicted ones court metres; to_court maps pixel points
+    (n, 2) to court metres (n, 2) using the labelled corners."""
     truth = [(r.landing.frame, *r.landing.p_px) for r in labels.rallies if r.landing]
     if pred.landings is None:
         return {
@@ -132,11 +135,12 @@ def score_landings(labels, pred: Prediction, to_court) -> dict:
             "labelled": len(truth),
             "note": "moving camera",
         }
-    tol = max(1, round(HIT_TOL_S * labels.clip.fps))
+    tol = max(1, round(LANDING_TOL_S * labels.clip.fps))
     m = match_frames([t[0] for t in truth], [p[0] for p in pred.landings], tol)
     errs = []
     for i, j in m:
-        a, b = to_court(np.array([truth[i][1:], pred.landings[j][1:]]))
+        a = to_court(np.array([truth[i][1:]]))[0]
+        b = np.array(pred.landings[j][1:])
         errs.append(float(np.hypot(*(a - b))) * 100)
     return {
         "mean_error_cm": round(float(np.mean(errs)), 1) if errs else None,

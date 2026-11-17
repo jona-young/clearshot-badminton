@@ -12,8 +12,9 @@ The scorecard is printed and saved as bench/scores/<commit>.json ("-dirty" when 
 bench/ or shared/ have uncommitted changes, since then the commit doesn't describe the code
 that ran). With --outputs nothing is saved: those outputs came from some other code.
 
-Today the pipeline is phase0 (shuttle track + person tracks) plus hit detection run here on its
-output; landings show as "not predicted" until the end-to-end pipeline produces them.
+Today the pipeline is phase0 (shuttle track + person tracks) and match.json (hits, rallies,
+3D fit). Hits are scored from the hit detector itself, run here on frames.json, so a hit still
+counts when its shot couldn't be fitted; landings come from match.json.
 Metrics are defined in score.py.
 """
 
@@ -100,7 +101,17 @@ def prediction(frames_json: Path) -> Prediction:
     track = from_block(sh)
     v = doc["video"]
     hits = detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
-    return Prediction(shuttle=shuttle, hits=[h.frame for h in hits], landings=None, boxes=boxes)
+    landings = None
+    match_json = frames_json.with_name("match.json")
+    if match_json.exists():  # landings come from the 3D fit of each rally's last shot
+        match = json.loads(match_json.read_text())
+        landings = [
+            (s["end_frame"], *s["landing"]["p_m"])
+            for r in match["rallies"]
+            for s in r["shots"][-1:]
+            if s.get("landing")
+        ]
+    return Prediction(shuttle=shuttle, hits=[h.frame for h in hits], landings=landings, boxes=boxes)
 
 
 def totals(clips: dict[str, dict]) -> dict:

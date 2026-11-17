@@ -20,7 +20,9 @@ def perfect() -> Prediction:
     return Prediction(
         shuttle={int(f): (x, y) for f, x, y in lab.shuttle},
         hits=[h.frame for r in lab.rallies for h in r.hits],
-        landings=[(r.landing.frame, *r.landing.p_px) for r in lab.rallies if r.landing],
+        landings=[
+            (r.landing.frame, *identity([r.landing.p_px])[0]) for r in lab.rallies if r.landing
+        ],
         boxes={
             s.frame: [(int(t.player_id[1]), s.bbox_px)]
             for t in lab.player_boxes.tracks

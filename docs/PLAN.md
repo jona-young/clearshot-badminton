@@ -162,7 +162,7 @@ The first month sets up the two things that are painful to add later, a benchmar
 
 - [ ] Consent form reviewed by a lawyer, signed by everyone filmed (parent or guardian for under-18s).
 - [ ] Sign up 3–5 partner clubs; agree on filming nights.
-- [ ] Filming guide v0: tripod 3–4 m, 1080p at 60 fps, behind the baseline or in the corner gap, all 4 court corners visible.
+- [ ] Filming guide v0: tripod 3–4 m, 1080p at 60 fps, behind the baseline or in the corner gap, at least the 2 far corners and both ends of the near long service line visible (all 4 corners is best).
 
 **Pipeline and infrastructure**
 

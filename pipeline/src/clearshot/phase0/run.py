@@ -111,13 +111,13 @@ def resolve_court(info: VideoInfo, court_path: Path | None) -> CourtPlane | None
         return None
     if court_path.exists():
         return CourtPlane.load(court_path)
-    from clearshot.phase0.court_picker import pick_corners
+    from clearshot.phase0.court_picker import pick_points
 
-    print(f"{court_path} not found: opening the corner picker", file=sys.stderr)
-    corners = pick_corners(read_frame(info, info.start))
-    if corners is None:
+    print(f"{court_path} not found: opening the court picker", file=sys.stderr)
+    points = pick_points(read_frame(info, info.start))
+    if points is None:
         raise SystemExit("court picking cancelled")
-    court = CourtPlane(corners)
+    court = CourtPlane(points)
     court_path.parent.mkdir(parents=True, exist_ok=True)
     court.save(court_path)
     print(f"saved {court_path}", file=sys.stderr)

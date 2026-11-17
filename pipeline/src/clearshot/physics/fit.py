@@ -101,8 +101,12 @@ def initial_guess(cam: Camera, t: np.ndarray, px: np.ndarray, z0: float) -> np.n
     return np.concatenate([p_start, v0])
 
 
-def fit_shot(cam: Camera, t: np.ndarray, px: np.ndarray) -> FitResult:
-    """t: seconds since the hit for each dot (ascending, t[0] may be > 0); px: (n, 2)."""
+def fit_shot(
+    cam: Camera, t: np.ndarray, px: np.ndarray, guess: FitResult | None = None
+) -> FitResult:
+    """t: seconds since the hit for each dot (ascending, t[0] may be > 0); px: (n, 2).
+    guess: a fit of nearly the same dots (e.g. one dot fewer). The fit then starts from it
+    alone instead of from START_HEIGHTS_M, which is ~3x faster."""
     t, px = np.asarray(t, float), np.asarray(px, float)
     fit_k = t[-1] - t[0] >= FIT_K_MIN_S
 
@@ -112,12 +116,15 @@ def fit_shot(cam: Camera, t: np.ndarray, px: np.ndarray) -> FitResult:
         return (proj - px).ravel()
 
     best = None
-    for z0 in START_HEIGHTS_M:
-        x0 = initial_guess(cam, t, px, z0)
+    if guess is not None:
+        starts = [np.concatenate([guess.p0, guess.v0])]
+    else:
+        starts = [initial_guess(cam, t, px, z0) for z0 in START_HEIGHTS_M]
+    for x0 in starts:
         lo = [-10, -12, 0.0, -60, -60, -60]
         hi = [10, 12, 4.0, 60, 60, 60]
         if fit_k:
-            x0 = np.append(x0, DEFAULT_K)
+            x0 = np.append(x0, guess.k if guess is not None else DEFAULT_K)
             lo, hi = lo + [K_BOUNDS[0]], hi + [K_BOUNDS[1]]
         x0 = np.clip(x0, np.array(lo) + 1e-6, np.array(hi) - 1e-6)
         r = least_squares(
@@ -133,7 +140,12 @@ def fit_shot(cam: Camera, t: np.ndarray, px: np.ndarray) -> FitResult:
 
 
 def fit_shot_robust(
-    cam: Camera, t: np.ndarray, px: np.ndarray, outlier_px: float = 15.0, min_keep: float = 0.6
+    cam: Camera,
+    t: np.ndarray,
+    px: np.ndarray,
+    outlier_px: float = 15.0,
+    min_keep: float = 0.6,
+    guess: FitResult | None = None,
 ) -> tuple[FitResult, np.ndarray] | tuple[None, None]:
     """fit_shot, then drop dots that sit more than outlier_px off the fitted flight (another
     shuttle, a bad detection) and fit again, up to twice. Returns the fit and a mask of the
@@ -146,7 +158,7 @@ def fit_shot_robust(
     for _ in range(3):
         if keep.sum() < 8:
             return None, None
-        fit = fit_shot(cam, t[keep], px[keep])
+        fit = fit_shot(cam, t[keep], px[keep], guess=guess)
         err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
         new_keep = err <= outlier_px
         if (new_keep == keep).all():

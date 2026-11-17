@@ -130,3 +130,28 @@ def fit_shot(cam: Camera, t: np.ndarray, px: np.ndarray) -> FitResult:
     return FitResult(
         p0=p[:3], v0=p[3:6], k=float(p[6]) if fit_k else DEFAULT_K, rmse_px=rmse, n_points=len(t)
     )
+
+
+def fit_shot_robust(
+    cam: Camera, t: np.ndarray, px: np.ndarray, outlier_px: float = 15.0, min_keep: float = 0.6
+) -> tuple[FitResult, np.ndarray] | tuple[None, None]:
+    """fit_shot, then drop dots that sit more than outlier_px off the fitted flight (another
+    shuttle, a bad detection) and fit again, up to twice. Returns the fit and a mask of the
+    dots it kept, or (None, None) when fewer than min_keep of the dots fit one flight: then
+    the "shot" is probably two shots or mostly wrong dots, and no number is better than a
+    wrong one."""
+    t, px = np.asarray(t, float), np.asarray(px, float)
+    keep = np.ones(len(t), bool)
+    fit = None
+    for _ in range(3):
+        if keep.sum() < 8:
+            return None, None
+        fit = fit_shot(cam, t[keep], px[keep])
+        err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
+        new_keep = err <= outlier_px
+        if (new_keep == keep).all():
+            break
+        keep = new_keep
+    if keep.mean() < min_keep or keep.sum() < 8:
+        return None, None
+    return fit, keep

@@ -29,6 +29,12 @@ class Format(StrEnum):
     doubles = "doubles"
 
 
+class Part(StrEnum):
+    events = "events"  # hits, rally ends, landings (always labelled)
+    shuttle = "shuttle"  # the shuttle on every rally frame
+    players = "players"  # player boxes
+
+
 class Camera(StrEnum):
     baseline = "baseline"
     corner = "corner"
@@ -106,6 +112,9 @@ class ClipLabels(_Strict):
     clip: Clip
     court: Court
     players: Annotated[list[Player], Field(min_length=2, max_length=4)]
+    parts: list[Part] = [Part.events, Part.shuttle, Part.players]
+    """What was labelled. An events-only clip (hits, rally ends, landings) has no shuttle points
+    and no player boxes, and bench reports those metrics as not labelled."""
     rallies: list[Rally]
     shuttle: list[Annotated[list[float], Field(min_length=3, max_length=3)]]
     """[frame, x_px, y_px] for every frame the match shuttle is visible. A rally frame that is
@@ -119,6 +128,12 @@ class ClipLabels(_Strict):
         want = 2 if self.clip.format == Format.singles else 4
         if len(ids) != len(self.players) or len(ids) != want:
             raise ValueError(f"{self.clip.format} needs {want} distinct player ids")
+        if Part.events not in self.parts:
+            raise ValueError("parts must include events")
+        if Part.shuttle not in self.parts and self.shuttle:
+            raise ValueError("shuttle points given, but parts says the shuttle wasn't labelled")
+        if Part.players not in self.parts and self.player_boxes.tracks:
+            raise ValueError("player boxes given, but parts says players weren't labelled")
         frames = [int(f) for f, _, _ in self.shuttle]
         if frames != sorted(set(frames)) or (frames and not 0 <= frames[0] <= frames[-1] < n):
             raise ValueError("shuttle frames must be unique, ascending and inside the clip")

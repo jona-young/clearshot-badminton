@@ -51,7 +51,21 @@ def ratio(a: int, b: int) -> float | None:
 # ---- shuttle -----------------------------------------------------------------------------
 
 
+def not_labelled(**counts: int) -> dict:
+    """A metric the clip has no labels for: no rates, and zero counts so totals skip it."""
+    return {"note": "not labelled", **counts}
+
+
 def score_shuttle(labels, pred: Prediction) -> dict:
+    if "shuttle" not in labels.parts:
+        return not_labelled(
+            recall=None,
+            precision=None,
+            median_error_px=None,
+            correct=0,
+            visible=0,
+            predicted=0,
+        )
     tol = SHUTTLE_TOL_FRAC * labels.clip.width
     truth = {int(f): (x, y) for f, x, y in labels.shuttle}
     frames = rally_frames(labels)
@@ -99,7 +113,12 @@ def match_frames(truth: list[int], pred: list[int], tol: int) -> list[tuple[int,
 def score_hits(labels, pred: Prediction) -> dict:
     truth = [h.frame for r in labels.rallies for h in r.hits]
     if pred.hits is None:
-        return {"precision": None, "recall": None, "labelled": len(truth), "note": "not predicted"}
+        return {
+            "precision": None,
+            "recall": None,
+            "labelled": len(truth),
+            "note": "not predicted",
+        }
     tol = max(1, round(HIT_TOL_S * labels.clip.fps))
     lead = round(0.5 * labels.clip.fps)
     windows = [(r.hits[0].frame - lead, r.end_frame) for r in labels.rallies]
@@ -163,6 +182,8 @@ def iou(a: list[float], b: list[float]) -> float:
 def score_players(labels, pred: Prediction) -> dict:
     """For each labelled player, walk their boxes in frame order (only frames the pipeline also
     sampled), take the predicted box with the best IoU, and count changes of predicted id."""
+    if "players" not in labels.parts:
+        return not_labelled(id_switches=0, coverage=None, matched=0, boxes=0)
     switches = matched = total = 0
     for track in labels.player_boxes.tracks:
         last_id = None

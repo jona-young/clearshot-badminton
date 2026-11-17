@@ -84,3 +84,17 @@ def test_hits_between_rallies_are_ignored():
     pred.hits = [120, 175, 900]  # 900 is long after the only rally ends (236)
     h = score_clip(EXAMPLE, pred, identity)["hits"]
     assert (h["precision"], h["predicted"]) == (1.0, 2)
+
+
+def test_events_only_clip_scores_hits_but_not_shuttle_or_players():
+    lab = EXAMPLE.model_copy(
+        update={
+            "parts": [labels.Part.events],
+            "shuttle": [],
+            "player_boxes": labels.PlayerBoxes(tracks=[]),
+        }
+    )
+    card = score_clip(lab, perfect(), identity)
+    assert card["hits"]["recall"] == 1.0
+    assert card["shuttle"]["recall"] is None and card["shuttle"]["predicted"] == 0
+    assert card["players"]["coverage"] is None and card["players"]["boxes"] == 0

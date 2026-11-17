@@ -141,7 +141,7 @@ def test_streaming_ensemble_matches_brute_force(monkeypatch, n, batch):
     for f in frames:
         out += t.push(f)
     out += t.finish()
-    assert [i for i, _ in out] == list(range(n))
+    assert [i for i, _, _ in out] == list(range(n))
 
     # brute force: every window (padded by repeating the last frame if n < 8)
     L, w = 8, sh.ensemble_weight(8)
@@ -152,4 +152,16 @@ def test_streaming_ensemble_matches_brute_force(monkeypatch, n, batch):
             num[s + p] += w[p] * seq[s + p] * (p + 1)
             den[s + p] += w[p]
     expected = (num / den)[:n]
-    np.testing.assert_allclose([pt[0] for _, pt in out], expected, rtol=1e-5)
+    np.testing.assert_allclose([pt[0] for _, pt, _ in out], expected, rtol=1e-5)
+
+
+def test_heatmap_candidates_keep_every_spot_strongest_first():
+    heat = np.zeros((sh.HEIGHT, sh.WIDTH), np.float32)
+    heat[10:14, 20:24] = 0.9  # strong
+    heat[100:110, 200:210] = 0.6  # bigger but weaker: heatmap_to_point would pick this one
+    heat[200:202, 400:402] = 0.35  # weak, still a candidate
+    heat[250:252, 50:52] = 0.2  # too weak
+    cands = sh.heatmap_to_candidates(heat)
+    assert [round(p, 2) for _, _, p in cands] == [0.9, 0.6, 0.35]
+    assert cands[0][:2] == (22.0, 12.0)
+    assert sh.heatmap_to_point(heat)[2] == pytest.approx(0.6)

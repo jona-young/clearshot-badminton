@@ -34,6 +34,15 @@ doesn't get the end pull right after a piece that was a rally shot only because 
 end pull (checked with one more fit, without the pull, for those pieces). On the bench:
 hits found 67.6% -> 70.3%, fake hits between rallies 34 -> 45.
 
+The side rule above only looks back at the previous piece, and only when it is a rally shot.
+So after the rallies are found, a second pass (refit_inside_rallies) refits the pieces
+between two rally shots of a rally that are not rally shots themselves: the piece right
+after a shot from the side opposite that shot, the piece right before a shot from the side
+opposite the shot after (a single piece between two shots only if both agree). A refit is
+kept only if it makes the piece a rally shot. Pieces between rallies are never refit:
+letting them become shots lets junk in. On the bench: hits found 70.3% -> 71.4%, at a cost
+of a few seconds per clip.
+
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
 
@@ -249,6 +258,48 @@ def find_pieces(
     return pieces
 
 
+def refit_inside_rallies(
+    pieces: list[Piece],
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt,
+) -> list[Piece]:
+    """Second pass: inside each rally, refit the pieces between two rally shots that are not
+    rally shots, with the hitter on the side the shots around them give (see the top). A
+    refit replaces a piece only if it makes it a rally shot."""
+    frames = np.flatnonzero(vis)
+    px_all = np.c_[x[frames], y[frames]]
+    index = {id(p): k for k, p in enumerate(pieces)}
+    out = list(pieces)
+    for rally in group_rallies(pieces, fps):
+        shots = [index[id(p)] for p in rally.shots if p.rally_shot]
+        for a, b in zip(shots, shots[1:], strict=False):
+            between = list(range(a + 1, b))
+            if not between:
+                continue
+            after_a = other_side(side_of(pieces[a].fit.p0[1]))
+            before_b = other_side(side_of(pieces[b].fit.p0[1]))
+            if len(between) == 1:
+                todo = [(between[0], after_a)] if after_a == before_b else []
+            else:
+                todo = [(between[0], after_a), (between[-1], before_b)]
+            for k, side in todo:
+                p = pieces[k]
+                lo = int(np.searchsorted(frames, p.start))
+                hi = int(np.searchsorted(frames, p.end, "right"))
+                xy = hitter_at(p.start, px_all[lo], side)
+                end_xy = None
+                if pieces[k + 1].start == p.end:  # it ends at the next hit
+                    end_xy = hitter_at(p.end, px_all[hi - 1], other_side(side))
+                fit = _fit(cam, frames[lo:hi], px_all[lo:hi], fps, start_xy=xy, end_xy=end_xy)
+                if fit is not None and Piece(p.start, p.end, fit).rally_shot:
+                    out[k] = Piece(p.start, p.end, fit)
+    return out
+
+
 # ---- 2-3. shots and rallies --------------------------------------------------------------
 
 
@@ -329,4 +380,7 @@ def find_rallies(
     fps: float,
     hitter_at: HitterAt | None = None,
 ) -> list[Rally]:
-    return group_rallies(find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at), fps)
+    pieces = find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at)
+    if hitter_at is not None:
+        pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
+    return group_rallies(pieces, fps)

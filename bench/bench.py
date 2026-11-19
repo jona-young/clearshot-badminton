@@ -13,7 +13,8 @@ bench/ or shared/ have uncommitted changes, since then the commit doesn't descri
 that ran). With --outputs nothing is saved: those outputs came from some other code.
 
 Today the pipeline is phase0 (shuttle track + person tracks) and match.json (shots, rallies,
-3D fit). Hits are the shots' hit frames in match.json, and landings its rallies' last shots.
+3D fit). Hits are the shots' hit frames in match.json, landings its rallies' last shots, and
+winners its rallies' winner_team.
 Outputs without a match.json fall back to the old 2D hit detector, run here on frames.json.
 Metrics are defined in score.py.
 """
@@ -97,19 +98,27 @@ def prediction(frames_json: Path) -> Prediction:
     sh = doc["shuttle"]
     shuttle = {
         f: (x, y)
-        for f, x, y, s in zip(sh["frame"], sh["x_px"], sh["y_px"], sh["source"], strict=True)
+        for f, x, y, s in zip(
+            sh["frame"], sh["x_px"], sh["y_px"], sh["source"], strict=True
+        )
         if s != "none" and x is not None
     }
     boxes = {
-        p["frame"]: [(q["id"], q["box"]) for q in p["people"] if q.get("id") is not None]
+        p["frame"]: [
+            (q["id"], q["box"]) for q in p["people"] if q.get("id") is not None
+        ]
         for p in doc["poses"]
     }
-    landings = None
+    landings = winners = None
     match_json = frames_json.with_name("match.json")
     if match_json.exists():  # hits and landings (the last shot's 3D fit) of each rally
         match = json.loads(match_json.read_text())
         hits = [s["hit_frame"] for r in match["rallies"] for s in r["shots"]]
         rally_starts = [r["start_frame"] for r in match["rallies"]]
+        winners = [
+            (r["start_frame"], r["end_frame"], r.get("winner_team"))
+            for r in match["rallies"]
+        ]
         landings = [
             (s["end_frame"], *s["landing"]["p_m"])
             for r in match["rallies"]
@@ -122,10 +131,17 @@ def prediction(frames_json: Path) -> Prediction:
         track = from_block(sh)
         hits = [
             h.frame
-            for h in detect_hits(track, doc["poses"], doc["pose_stride"], v["fps"], v["width"])
+            for h in detect_hits(
+                track, doc["poses"], doc["pose_stride"], v["fps"], v["width"]
+            )
         ]
     return Prediction(
-        shuttle=shuttle, hits=hits, landings=landings, boxes=boxes, rally_starts=rally_starts
+        shuttle=shuttle,
+        hits=hits,
+        landings=landings,
+        boxes=boxes,
+        rally_starts=rally_starts,
+        winners=winners,
     )
 
 
@@ -139,7 +155,9 @@ def totals(clips: dict[str, dict]) -> dict:
     return {
         "shuttle": {
             "recall": ratio(total("shuttle", "correct"), total("shuttle", "visible")),
-            "precision": ratio(total("shuttle", "correct"), total("shuttle", "predicted")),
+            "precision": ratio(
+                total("shuttle", "correct"), total("shuttle", "predicted")
+            ),
         },
         "hits": {
             "precision": ratio(total("hits", "matched"), total("hits", "predicted"))
@@ -155,12 +173,19 @@ def totals(clips: dict[str, dict]) -> dict:
             "labelled": total("rallies", "labelled"),
             "found": total("rallies", "found") if hits_known else None,
         },
+        "winners": {
+            "right": total("winners", "right") if hits_known else None,
+            "wrong": total("winners", "wrong") if hits_known else None,
+            "known": total("winners", "known"),
+        },
         "landing": {
             "matched": total("landing", "matched") if hits_known else None,
             "labelled": total("landing", "labelled"),
         },
         "players": {
-            "id_switches": total("players", "id_switches") if total("players", "boxes") else None,
+            "id_switches": total("players", "id_switches")
+            if total("players", "boxes")
+            else None,
             "coverage": ratio(total("players", "matched"), total("players", "boxes")),
         },
     }
@@ -181,12 +206,17 @@ COLUMNS = [
     ("hits R", 8, lambda c: fmt(c["hits"]["recall"])),
     ("between", 9, lambda c: fmt(c["hits"].get("between"), pct=False)),
     ("rallies", 9, lambda c: rally_count(c.get("rallies"))),
+    ("winner", 9, lambda c: winner_count(c.get("winners"))),
     ("land cm", 9, lambda c: fmt(c.get("landing", {}).get("mean_error_cm"), pct=False)),
     ("land n", 8, lambda c: landing_count(c.get("landing"))),
     (
         "ID sw",
         7,
-        lambda c: "–" if c["players"].get("note") else fmt(c["players"]["id_switches"], pct=False),
+        lambda c: (
+            "–"
+            if c["players"].get("note")
+            else fmt(c["players"]["id_switches"], pct=False)
+        ),
     ),
     ("boxes", 8, lambda c: fmt(c["players"]["coverage"])),
 ]
@@ -197,7 +227,17 @@ def rally_count(rallies: dict | None) -> str:
     if not rallies or rallies.get("matched") is None:
         return "–"
     extra = rallies["found"] - rallies["matched"]
-    return f"{rallies['matched']}/{rallies['labelled']}" + (f" +{extra}" if extra else "")
+    return f"{rallies['matched']}/{rallies['labelled']}" + (
+        f" +{extra}" if extra else ""
+    )
+
+
+def winner_count(winners: dict | None) -> str:
+    """Right / known, plus wrong ones: e.g. 3/5 -1 (the other one: no rally or no winner)."""
+    if not winners or winners.get("right") is None:
+        return "–"
+    wrong = f" -{winners['wrong']}" if winners["wrong"] else ""
+    return f"{winners['right']}/{winners['known']}{wrong}"
 
 
 def landing_count(landing: dict | None) -> str:
@@ -218,6 +258,7 @@ def print_card(rid: str, clips: dict[str, dict], tot: dict) -> None:
         "\nshuttle R/P: recall (detection rate) / precision inside rallies, within 1% of width; "
         "err: median px of correct ones.\nhits: within 0.1 s. between: shots reported between "
         "rallies (should be 0). rallies: starts within 0.5 s of a serve / labelled, +extra.\n"
+        "winner: rally winners right / known (the next server's team), -wrong. "
         "land: mean landing error. "
         "ID sw: predicted id changes along each labelled player; boxes: labelled boxes matched."
     )
@@ -267,7 +308,9 @@ def main() -> None:
         if not frames.exists():
             raise SystemExit(f"{labels.clip.name}: no {frames}")
         court = CourtPlane(labels.court.corners_px)
-        results[labels.clip.name] = score_clip(labels, prediction(frames), court.to_court)
+        results[labels.clip.name] = score_clip(
+            labels, prediction(frames), court.to_court
+        )
 
     tot = totals(results)
     print_card(rid, results, tot)

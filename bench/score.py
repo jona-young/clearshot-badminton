@@ -13,6 +13,10 @@ Metrics (all restricted to rallies, serve to rally end, because only those frame
             separately as "between", since a pipeline should report no shots there
   rallies   rally starts: a found rally starting within +-0.5 s of a labelled serve; found
             rallies that match none are extra (e.g. started by the shuttle passed back)
+  winners   the team that serves a rally won the one before it (the winner serves next), so
+            every rally but a clip's last has a known winner. Each such rally is compared with
+            the found rally that overlaps it most: right, wrong, or none (no rally found, or
+            no winner named)
   landing   landings matched within +-0.5 s (the fitted landing time is rougher than a hit's),
             error in cm on the court floor (static cameras only)
   players   ID switches: along each labelled player, how often the predicted id under them
@@ -22,6 +26,7 @@ Metrics (all restricted to rallies, serve to rally end, because only those frame
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import numpy as np
 
@@ -38,8 +43,12 @@ class Prediction:
 
     shuttle: dict[int, tuple[float, float]]  # frame -> (x, y); missing = not seen
     hits: list[int] | None = None  # frames
-    landings: list[tuple[int, float, float]] | None = None  # (frame, x, y) on the court, metres
+    landings: list[tuple[int, float, float]] | None = (
+        None  # (frame, x, y) on the court, metres
+    )
     rally_starts: list[int] | None = None  # frames
+    winners: list[tuple[int, int, str | None]] | None = None
+    """per found rally: (start frame, end frame, winning team "A"/"B" or None)"""
     boxes: dict[int, list[tuple[int, list[float]]]] = field(default_factory=dict)
     """frame -> [(track id, [x1, y1, x2, y2]), ...] on the frames the pipeline sampled"""
 
@@ -146,10 +155,37 @@ RALLY_START_TOL_S = 0.5
 def score_rallies(labels, pred: Prediction) -> dict:
     serves = [r.hits[0].frame for r in labels.rallies]
     if pred.rally_starts is None:
-        return {"matched": None, "labelled": len(serves), "found": None, "note": "not predicted"}
+        return {
+            "matched": None,
+            "labelled": len(serves),
+            "found": None,
+            "note": "not predicted",
+        }
     tol = max(1, round(RALLY_START_TOL_S * labels.clip.fps))
     m = match_frames(serves, pred.rally_starts, tol)
     return {"matched": len(m), "labelled": len(serves), "found": len(pred.rally_starts)}
+
+
+def score_winners(labels, pred: Prediction) -> dict:
+    team = {p.id: p.team for p in labels.players}
+    rallies = labels.rallies
+    truth = [(r, team[nxt.hits[0].player_id]) for r, nxt in pairwise(rallies)]
+    if pred.winners is None:
+        return {
+            "right": None,
+            "wrong": None,
+            "known": len(truth),
+            "note": "not predicted",
+        }
+    right = wrong = 0
+    for r, t in truth:
+        a, b = r.hits[0].frame, r.end_frame
+        overlap = [(min(b, e) - max(a, s), w) for s, e, w in pred.winners]
+        best = max(overlap, key=lambda o: o[0], default=(0, None))
+        if best[0] > 0 and best[1] is not None:
+            right += best[1] == t
+            wrong += best[1] != t
+    return {"right": right, "wrong": wrong, "known": len(truth)}
 
 
 # ---- landings ----------------------------------------------------------------------------
@@ -210,7 +246,9 @@ def score_players(labels, pred: Prediction) -> dict:
             if s.frame not in pred.boxes:
                 continue
             total += 1
-            best = max(pred.boxes[s.frame], key=lambda tb: iou(s.bbox_px, tb[1]), default=None)
+            best = max(
+                pred.boxes[s.frame], key=lambda tb: iou(s.bbox_px, tb[1]), default=None
+            )
             if best is None or iou(s.bbox_px, best[1]) < BOX_IOU:
                 continue
             matched += 1
@@ -230,6 +268,7 @@ def score_clip(labels, pred: Prediction, to_court) -> dict:
         "shuttle": score_shuttle(labels, pred),
         "hits": score_hits(labels, pred),
         "rallies": score_rallies(labels, pred),
+        "winners": score_winners(labels, pred),
         "landing": score_landings(labels, pred, to_court),
         "players": score_players(labels, pred),
     }

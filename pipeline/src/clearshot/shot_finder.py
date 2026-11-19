@@ -14,6 +14,15 @@ the next flight starts there.
                A serve after a pause starts a new rally, and a short rally needs a serve
                (see "Serves" below)
 
+Which side hit: one camera can't see depth, and a few dots after a hit fit flights on
+either side of the net almost equally well. So each flight's start is pulled toward the
+hitter's feet (match_build.hitter_lookup). Picking the hitter from the picture alone is
+unreliable, as far players' boxes overlap near players' boxes. Inside a rally the hitter is
+on the opposite side to the previous shot, so when a flight starts within ALTERNATE_GAP_S of
+a rally shot's last dot, the closest player on the other side is used. A longer gap may
+hide a whole missed shot, after which the side would not flip. On the bench this found 26
+more of 370 labelled hits (60.5% -> 67.6%) with fewer false ones.
+
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
 
@@ -77,6 +86,7 @@ MAX_GAP_S = MAX_FLIGHT_S  # rally shots further apart (end to next start) are tw
 SERVE_Z_M = 1.6  # a shot whose fit starts at most this high looks like a serve
 SERVE_PAUSE_S = 1.0  # a serve-like shot this long after the last rally shot starts a rally
 MIN_SHOTS_NO_SERVE = 3  # shots a rally needs when its first shot doesn't look like a serve
+ALTERNATE_GAP_S = 1.0  # a flight starting this soon after a rally shot is hit from the other side
 LANDING_TRACKED_S = 0.3  # a landing is trusted when the dots end at most this long before it
 HALF_LEN_M = COURT_LENGTH_M / 2
 
@@ -121,8 +131,20 @@ class Piece:
 # ---- 1. pieces ---------------------------------------------------------------------------
 
 
-# frame, shuttle pixel at that frame -> where the hitter stands on the court (m), or None
-HitterAt = Callable[[int, np.ndarray], "np.ndarray | None"]
+Side = str  # "near" (y < 0, the camera's side of the net) or "far"
+
+
+def side_of(y: float) -> Side:
+    return "near" if y < 0 else "far"
+
+
+def other_side(side: Side) -> Side:
+    return "far" if side == "near" else "near"
+
+
+# frame, shuttle pixel at that frame, side of the net the hitter must be on (or None: any)
+# -> where the hitter stands on the court (m), or None if nobody fits
+HitterAt = Callable[[int, np.ndarray, "Side | None"], "np.ndarray | None"]
 
 
 def _fit(
@@ -169,7 +191,13 @@ def find_pieces(
     while i + MIN_DOTS <= len(frames):
         s = frames[i]
         j = i + MIN_DOTS  # dots [i, j) are in the flight
-        xy = hitter_at(int(s), px_all[i]) if hitter_at else None
+        xy = None
+        if hitter_at is not None:
+            prev = pieces[-1] if pieces else None
+            if prev is not None and prev.rally_shot and s - prev.end <= ALTERNATE_GAP_S * fps:
+                xy = hitter_at(int(s), px_all[i], other_side(side_of(prev.fit.p0[1])))
+            if xy is None:
+                xy = hitter_at(int(s), px_all[i], None)
         fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy)
         if fit is None or frames[j - 1] - s > max_len:
             i = int(np.searchsorted(frames, s + skip))
@@ -235,12 +263,6 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
 
 # ---- 4. winners --------------------------------------------------------------------------
 
-Side = str  # "near" (y < 0, the camera's side of the net) or "far"
-
-
-def side_of(y: float) -> Side:
-    return "near" if y < 0 else "far"
-
 
 def by_landing(rally: Rally, fps: float, half_w: float) -> tuple[Side, bool] | None:
     """Winning side from where the last shot lands, and whether that landing is trusted.
@@ -251,7 +273,7 @@ def by_landing(rally: Rally, fps: float, half_w: float) -> tuple[Side, bool] | N
     if not flight.landed:
         return None
     hitter = side_of(last.fit.p0[1])
-    other = "far" if hitter == "near" else "near"
+    other = other_side(hitter)
     x, y = flight.position(flight.t_end)[:2]
     good = side_of(y) != hitter and abs(x) <= half_w and abs(y) <= HALF_LEN_M
     tracked = flight.t_end - (last.end - last.start) / fps <= LANDING_TRACKED_S

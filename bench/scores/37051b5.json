@@ -1,0 +1,362 @@
+{
+ "run": "37051b5",
+ "created_at": "2026-11-19T16:03:56+00:00",
+ "outputs": "bench/outputs/37051b5",
+ "totals": {
+  "shuttle": {
+   "recall": 0.8236,
+   "precision": 0.7401
+  },
+  "hits": {
+   "precision": 0.8562,
+   "recall": 0.6757,
+   "between": 34
+  },
+  "rallies": {
+   "matched": 27,
+   "labelled": 46,
+   "found": 56
+  },
+  "winners": {
+   "right": 30,
+   "wrong": 7,
+   "known": 38
+  },
+  "landing": {
+   "matched": 13,
+   "labelled": 25
+  },
+  "players": {
+   "id_switches": 47,
+   "coverage": 0.8941
+  }
+ },
+ "clips": {
+  "001": {
+   "shuttle": {
+    "recall": 0.8236,
+    "precision": 0.7401,
+    "median_error_px": 2.6,
+    "correct": 1247,
+    "visible": 1514,
+    "predicted": 1685
+   },
+   "hits": {
+    "precision": 0.8519,
+    "recall": 0.7188,
+    "matched": 23,
+    "predicted": 27,
+    "labelled": 32,
+    "between": 6
+   },
+   "rallies": {
+    "matched": 0,
+    "labelled": 4,
+    "found": 5
+   },
+   "winners": {
+    "right": 2,
+    "wrong": 1,
+    "known": 3
+   },
+   "landing": {
+    "mean_error_cm": 85.0,
+    "matched": 2,
+    "labelled": 3
+   },
+   "players": {
+    "id_switches": 47,
+    "coverage": 0.8941,
+    "matched": 2692,
+    "boxes": 3011
+   }
+  },
+  "002": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.9545,
+    "recall": 0.6774,
+    "matched": 42,
+    "predicted": 44,
+    "labelled": 62,
+    "between": 5
+   },
+   "rallies": {
+    "matched": 4,
+    "labelled": 6,
+    "found": 9
+   },
+   "winners": {
+    "right": 4,
+    "wrong": 1,
+    "known": 5
+   },
+   "landing": {
+    "mean_error_cm": 786.2,
+    "matched": 1,
+    "labelled": 5
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "003": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8485,
+    "recall": 0.6364,
+    "matched": 28,
+    "predicted": 33,
+    "labelled": 44,
+    "between": 2
+   },
+   "rallies": {
+    "matched": 1,
+    "labelled": 4,
+    "found": 5
+   },
+   "winners": {
+    "right": 2,
+    "wrong": 1,
+    "known": 3
+   },
+   "landing": {
+    "mean_error_cm": null,
+    "matched": 0,
+    "labelled": 2
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "004": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8519,
+    "recall": 0.807,
+    "matched": 46,
+    "predicted": 54,
+    "labelled": 57,
+    "between": 4
+   },
+   "rallies": {
+    "matched": 7,
+    "labelled": 9,
+    "found": 9
+   },
+   "winners": {
+    "right": 7,
+    "wrong": 1,
+    "known": 8
+   },
+   "landing": {
+    "mean_error_cm": 114.3,
+    "matched": 2,
+    "labelled": 5
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "006": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.75,
+    "recall": 0.54,
+    "matched": 27,
+    "predicted": 36,
+    "labelled": 50,
+    "between": 2
+   },
+   "rallies": {
+    "matched": 3,
+    "labelled": 6,
+    "found": 6
+   },
+   "winners": {
+    "right": 2,
+    "wrong": 2,
+    "known": 5
+   },
+   "landing": {
+    "mean_error_cm": 362.3,
+    "matched": 3,
+    "labelled": 3
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "007": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.9143,
+    "recall": 0.6957,
+    "matched": 32,
+    "predicted": 35,
+    "labelled": 46,
+    "between": 4
+   },
+   "rallies": {
+    "matched": 5,
+    "labelled": 6,
+    "found": 9
+   },
+   "winners": {
+    "right": 4,
+    "wrong": 1,
+    "known": 5
+   },
+   "landing": {
+    "mean_error_cm": 445.9,
+    "matched": 2,
+    "labelled": 2
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "008": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8636,
+    "recall": 0.5758,
+    "matched": 19,
+    "predicted": 22,
+    "labelled": 33,
+    "between": 6
+   },
+   "rallies": {
+    "matched": 5,
+    "labelled": 7,
+    "found": 8
+   },
+   "winners": {
+    "right": 6,
+    "wrong": 0,
+    "known": 6
+   },
+   "landing": {
+    "mean_error_cm": 428.8,
+    "matched": 2,
+    "labelled": 4
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "009": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8049,
+    "recall": 0.7174,
+    "matched": 33,
+    "predicted": 41,
+    "labelled": 46,
+    "between": 5
+   },
+   "rallies": {
+    "matched": 2,
+    "labelled": 4,
+    "found": 5
+   },
+   "winners": {
+    "right": 3,
+    "wrong": 0,
+    "known": 3
+   },
+   "landing": {
+    "mean_error_cm": 100.2,
+    "matched": 1,
+    "labelled": 1
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  }
+ }
+}

@@ -203,6 +203,11 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
 
 
 def find_rallies(
-    cam: Camera, x: np.ndarray, y: np.ndarray, vis: np.ndarray, fps: float
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt | None = None,
 ) -> list[Rally]:
-    return group_rallies(find_pieces(cam, x, y, vis, fps), fps)
+    return group_rallies(find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at), fps)

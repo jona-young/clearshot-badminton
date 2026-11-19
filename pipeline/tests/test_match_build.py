@@ -72,3 +72,22 @@ def test_a_synthetic_rally_comes_out_with_its_shots_and_landing():
     land = rally["shots"][-1]["landing"]["p_m"]
     assert np.hypot(*np.subtract(land, truth[-1]["landing"]["p_m"])) < 0.5
     assert all(s["landing"] is None for s in rally["shots"][:-1])
+
+
+def test_hitter_lookup_picks_the_on_court_box_that_holds_the_shuttle():
+    from clearshot.match_build import hitter_lookup
+
+    poses = [
+        {
+            "frame": 10,
+            "people": [
+                {"box": [100, 100, 200, 300], "on_court": True, "foot_m": [1.0, -4.0]},
+                {"box": [500, 100, 600, 300], "on_court": True, "foot_m": [-1.0, -3.0]},
+                {"box": [120, 100, 220, 300], "on_court": False, "foot_m": [9.0, 9.0]},
+            ],
+        }
+    ]
+    at = hitter_lookup(poses)
+    np.testing.assert_allclose(at(12, np.array([230.0, 60.0])), [1.0, -4.0])  # within reach
+    np.testing.assert_allclose(at(12, np.array([550.0, 200.0])), [-1.0, -3.0])
+    assert at(12, np.array([350.0, 200.0])) is None  # between the two: nobody

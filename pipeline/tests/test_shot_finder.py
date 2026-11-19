@@ -7,9 +7,11 @@ from clearshot.physics.synth import synth_match
 from clearshot.shot_finder import (
     Piece,
     Rally,
+    _fit,
     find_pieces,
     find_rallies,
     group_rallies,
+    move_starts_back,
     rally_winners,
 )
 
@@ -166,3 +168,22 @@ def test_inside_a_rally_the_hitter_is_looked_up_on_the_other_side():
     other = "far" if first_side == "near" else "near"
     assert sides[starts[1]] == other  # the 2nd shot is looked up across the net
     assert sides[starts[2]] == first_side  # and the 3rd back again
+
+
+def test_a_shot_that_starts_late_is_moved_back_to_the_hit():
+    # the first dots after a hit are sometimes not accepted, so the shot starts late
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)
+    x, y, vis = track(m)
+    pieces = find_pieces(CAM, x, y, vis, FPS)
+    k = next(i for i, p in enumerate(pieces) if i and p.rally_shot and pieces[i - 1].end == p.start)
+    hit = pieces[k].start
+    frames = np.flatnonzero(vis)
+    late = np.flatnonzero(frames >= hit + 6)[0]
+    end = np.searchsorted(frames, pieces[k].end, "right")
+    fit = _fit(CAM, frames[late:end], np.c_[x[frames], y[frames]][late:end], FPS)
+    delayed = list(pieces)
+    delayed[k] = Piece(int(frames[late]), pieces[k].end, fit)
+    assert delayed[k].rally_shot
+    moved = move_starts_back(delayed, CAM, x, y, vis, FPS, lambda f, px, side: None)
+    assert abs(moved[k].start - hit) <= 2
+    assert moved[k - 1].end <= moved[k].start  # the previous piece no longer overlaps it

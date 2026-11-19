@@ -23,3 +23,8 @@ Full plan: docs/PLAN.md
 - Explain in plain words, as if to someone new to the topic: short sentences, one idea each.
 - Use a concrete example or number when explaining a measurement or concept.
 - Define any technical term the first time it's used, or don't use it.
+- If a request makes an action conditional ("once confirmed", "then", "after X")
+  or it's unclear whether to act or just answer: answer only, then ask before
+  any code change, branch, commit or push.
+- Don't coin shorthand labels for mechanisms (e.g. "the pull"); say what the
+  code does each time.

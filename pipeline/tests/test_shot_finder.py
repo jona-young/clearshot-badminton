@@ -7,10 +7,13 @@ from clearshot.physics.synth import synth_match
 from clearshot.shot_finder import (
     Piece,
     Rally,
+    _fit,
     find_pieces,
     find_rallies,
     group_rallies,
+    move_starts_back,
     rally_winners,
+    refit_serves,
 )
 
 CAM = Camera.look_at()
@@ -166,3 +169,45 @@ def test_inside_a_rally_the_hitter_is_looked_up_on_the_other_side():
     other = "far" if first_side == "near" else "near"
     assert sides[starts[1]] == other  # the 2nd shot is looked up across the net
     assert sides[starts[2]] == first_side  # and the 3rd back again
+
+
+def test_a_shot_that_starts_late_is_moved_back_to_the_hit():
+    # the first dots after a hit are sometimes not accepted, so the shot starts late
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)
+    x, y, vis = track(m)
+    pieces = find_pieces(CAM, x, y, vis, FPS)
+    k = next(i for i, p in enumerate(pieces) if i and p.rally_shot and pieces[i - 1].end == p.start)
+    hit = pieces[k].start
+    frames = np.flatnonzero(vis)
+    late = np.flatnonzero(frames >= hit + 6)[0]
+    end = np.searchsorted(frames, pieces[k].end, "right")
+    fit = _fit(CAM, frames[late:end], np.c_[x[frames], y[frames]][late:end], FPS)
+    delayed = list(pieces)
+    delayed[k] = Piece(int(frames[late]), pieces[k].end, fit)
+    assert delayed[k].rally_shot
+    moved = move_starts_back(delayed, CAM, x, y, vis, FPS, lambda f, px, side: None)
+    assert abs(moved[k].start - hit) <= 2
+    assert moved[k - 1].end <= moved[k].start  # the previous piece no longer overlaps it
+
+
+def test_a_misplaced_serve_before_a_rally_is_refit_from_across_the_net():
+    m = synth_match(seed=2, n_rallies=1, fmt="singles", pixel_noise=1.0)  # 6 shots
+    x, y, vis = track(m)
+    pieces = find_pieces(CAM, x, y, vis, FPS)
+    serve = pieces[0]
+    server = "near" if serve.fit.p0[1] < 0 else "far"
+    # the serve's flight comes out misplaced: it drops on the server's side, no shot
+    drop = FitResult(p0=serve.fit.p0.copy(), v0=np.array([0.0, 0.0, -1.0]), k=DEFAULT_K,
+                     rmse_px=1.0, n_points=10)  # fmt: skip
+    pieces[0] = Piece(serve.start, serve.end, drop)
+    assert not pieces[0].rally_shot
+    assert group_rallies(pieces, FPS)[0].shots[0] is pieces[1]  # the rally starts at the return
+
+    def hitter_at(frame, px, side):  # each side's player stands where the synthetic one hit
+        shot = next(s for s in m["rallies"][0]["shots"] if s["hit_frame"] >= frame - 2)
+        p0 = np.array(shot["trajectory"]["p0_m"][:2])
+        return p0 if side is None or (p0[1] < 0) == (side == "near") else None
+
+    out = refit_serves(pieces, CAM, x, y, vis, FPS, hitter_at)
+    assert out[0].rally_shot
+    assert ("near" if out[0].fit.p0[1] < 0 else "far") == server

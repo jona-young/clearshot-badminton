@@ -8,7 +8,7 @@ Full plan: docs/PLAN.md
 - web/       Next.js + TypeScript + React Three Fiber, Vercel
 - shared/    match JSON schema (source of truth for both sides)
 - bench/     benchmark clips + bench.py
-- docs/      plan, license register, filming guide
+- docs/      plan, license register, filming guide, glossary
 
 ## Rules
 - Only permissive licenses (MIT/Apache/BSD). No Ultralytics, no MonoTrack code.
@@ -26,5 +26,6 @@ Full plan: docs/PLAN.md
 - If a request makes an action conditional ("once confirmed", "then", "after X")
   or it's unclear whether to act or just answer: answer only, then ask before
   any code change, branch, commit or push.
+- Use the terms in docs/GLOSSARY.md, with its meanings; read it before explaining.
 - Don't coin shorthand labels for mechanisms (e.g. "the pull"); say what the
   code does each time.

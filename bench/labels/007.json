@@ -245,11 +245,13 @@
     {
      "frame": 5085,
      "player_id": "p2"
-    },
-    {
-     "frame": 5103,
-     "player_id": "p3"
-    },
+    }
+   ],
+   "end_frame": 5103,
+   "landing": null
+  },
+  {
+   "hits": [
     {
      "frame": 5666,
      "player_id": "p3"

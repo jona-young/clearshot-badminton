@@ -53,6 +53,13 @@ two together are closest to the dots (an off dot counts as OFF_DOT_PX at most). 
 the new start; kept if it is still a rally shot. On the bench: hits found 71.4% -> 73.0%,
 precision 82.8% -> 84.9%, about 30-50 s more per clip.
 
+Serves whose flight is misplaced: the piece just before a rally's first shot, ending where
+that shot starts, may be the serve. The first shot is then the receiver's return, so the
+server is across the net from it. refit_serves fits that piece again with its start pulled
+to the server's side and its end to the receiver, and keeps it if it becomes a rally shot.
+Only that one piece per rally is refit, never other pieces between rallies. On the bench:
+serves missed 15 -> 14 of 46, rally starts found 30 -> 31, fake rallies 31 -> 29.
+
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
 
@@ -381,6 +388,39 @@ def move_starts_back(
     return out
 
 
+def refit_serves(
+    pieces: list[Piece],
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt,
+) -> list[Piece]:
+    """Refit the piece just before each rally's first shot as a serve from across the net
+    (see the top). Kept only if it becomes a rally shot."""
+    frames = np.flatnonzero(vis)
+    px_all = np.c_[x[frames], y[frames]]
+    index = {id(p): k for k, p in enumerate(pieces)}
+    out = list(pieces)
+    for rally in group_rallies(pieces, fps):
+        k = index[id(rally.shots[0])]
+        if k == 0:
+            continue
+        p = pieces[k - 1]
+        if p.rally_shot or p.end != pieces[k].start:
+            continue
+        server = other_side(side_of(pieces[k].fit.p0[1]))
+        lo = int(np.searchsorted(frames, p.start))
+        hi = int(np.searchsorted(frames, p.end, "right"))
+        xy = hitter_at(p.start, px_all[lo], server)
+        end_xy = hitter_at(p.end, px_all[hi - 1], other_side(server))
+        fit = _fit(cam, frames[lo:hi], px_all[lo:hi], fps, start_xy=xy, end_xy=end_xy)
+        if fit is not None and Piece(p.start, p.end, fit).rally_shot:
+            out[k - 1] = Piece(p.start, p.end, fit)
+    return out
+
+
 # ---- 2-3. shots and rallies --------------------------------------------------------------
 
 
@@ -465,4 +505,5 @@ def find_rallies(
     if hitter_at is not None:
         pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = move_starts_back(pieces, cam, x, y, vis, fps, hitter_at)
+        pieces = refit_serves(pieces, cam, x, y, vis, fps, hitter_at)
     return group_rallies(pieces, fps)

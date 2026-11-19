@@ -10,10 +10,20 @@ the next flight starts there.
                and its flight crosses the net at least NET_MIN_M high (a real shot clears the
                1.55 m net; the fitted height is rough, so the bar is lower)
   3. rallies   rally shots close in time are one rally; the piece right after a rally's last
-               rally shot is its final shot (into the net or onto the floor), if it fits
+               rally shot is its final shot (into the net or onto the floor), if it fits.
+               A serve after a pause starts a new rally, and a short rally needs a serve
+               (see "Serves" below)
 
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
+
+Serves: a serve is hit below 1.15 m. The fitted contact comes out ~0.2 m high, so a shot
+whose fit starts at most SERVE_Z_M high "looks like a serve". On the bench (8 clips), 25 of
+28 found serves came after a pause of 1 s+ since the last rally shot; inside rallies the
+median pause is 0.15 s. So a serve-like shot after SERVE_PAUSE_S starts a new rally. This
+cuts off the shuttle passed back over the net before a serve, which used to join the rally.
+A rally that doesn't start with a serve-like shot (its serve was missed, or it is junk)
+needs 3+ shots. Requiring more drops real rallies whose serve was missed.
 
 Speed: a full 3D fit takes ~0.1-0.5 s, so refitting at every new dot costs ~12 min per
 minute of video. Instead a new dot is first compared with where the current flight says it
@@ -56,6 +66,9 @@ NET_MIN_M = 1.2  # a rally shot's fitted flight crosses the net at least this hi
 COURT_MARGIN_M = 1.5  # a shot starts at most this far outside the court lines
 MAX_GAP_S = MAX_FLIGHT_S  # rally shots further apart (end to next start) are two rallies:
 # a gap is allowed for one missed shot, e.g. a high clear that left the top of the frame
+SERVE_Z_M = 1.6  # a shot whose fit starts at most this high looks like a serve
+SERVE_PAUSE_S = 1.0  # a serve-like shot this long after the last rally shot starts a rally
+MIN_SHOTS_NO_SERVE = 3  # shots a rally needs when its first shot doesn't look like a serve
 
 
 @dataclass
@@ -73,6 +86,10 @@ class Piece:
             abs(x) <= COURT_WIDTH_M / 2 + COURT_MARGIN_M
             and abs(y) <= COURT_LENGTH_M / 2 + COURT_MARGIN_M
         )
+
+    @property
+    def serve_like(self) -> bool:
+        return self.fit.p0[2] <= SERVE_Z_M
 
     @cached_property
     def net_height(self) -> float | None:
@@ -177,14 +194,18 @@ class Rally:
 
 
 def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
-    """Rally shots close in time are one rally. A rally needs 2+ shots, counting its final
-    shot (the piece right after its last rally shot, if that piece starts on court)."""
+    """Rally shots close in time are one rally, unless a serve-like shot comes after a pause.
+    A rally needs 2+ shots, counting its final shot (the piece right after its last rally
+    shot, if that piece starts on court), or MIN_SHOTS_NO_SERVE if it doesn't start like a
+    serve."""
     is_shot = [p.rally_shot for p in pieces]
     runs: list[list[int]] = []
     for k, p in enumerate(pieces):
         if not is_shot[k]:
             continue
-        if runs and p.start - pieces[runs[-1][-1]].end <= MAX_GAP_S * fps:
+        gap = p.start - pieces[runs[-1][-1]].end if runs else None
+        new_serve = gap is not None and p.serve_like and gap >= SERVE_PAUSE_S * fps
+        if gap is not None and gap <= MAX_GAP_S * fps and not new_serve:
             runs[-1].append(k)
         else:
             runs.append([k])
@@ -197,7 +218,7 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
         )
         if final:
             shots.append(pieces[nxt])
-        if len(shots) >= 2:
+        if len(shots) >= (2 if shots[0].serve_like else MIN_SHOTS_NO_SERVE):
             rallies.append(Rally(shots=shots))
     return rallies
 

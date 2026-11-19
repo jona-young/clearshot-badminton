@@ -149,3 +149,20 @@ def test_when_the_last_shot_was_cut_short_the_next_serve_decides():
     assert rally_winners(rallies, FPS, 3.05)[0] == "far"
     rallies[1].shots[0].fit.p0[2] = 2.5  # next "serve" hit overhead: no hint, landing it is
     assert rally_winners(rallies, FPS, 3.05)[0] == "near"
+
+
+def test_inside_a_rally_the_hitter_is_looked_up_on_the_other_side():
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)  # 3 shots
+    asked = []
+
+    def hitter_at(frame, px, side):
+        asked.append((frame, side))
+        return None  # nobody found: the fit runs without a pull
+
+    rallies = find_rallies(CAM, *track(m), FPS, hitter_at=hitter_at)
+    starts = [p.start for p in rallies[0].shots]
+    sides = {f: s for f, s in asked if f in starts[1:] and s is not None}
+    first_side = "near" if rallies[0].shots[0].fit.p0[1] < 0 else "far"
+    other = "far" if first_side == "near" else "near"
+    assert sides[starts[1]] == other  # the 2nd shot is looked up across the net
+    assert sides[starts[2]] == first_side  # and the 3rd back again

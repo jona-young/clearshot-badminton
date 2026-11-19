@@ -4,7 +4,8 @@ Crude first version (docs/PLAN.md step 9d). In order:
   1. camera      calibrate from the 4 corners                    (physics/calibrate.py)
   2. hits        grow 3D flights along the shuttle track; where one stops fitting, there
                  was a hit; each flight's start is pulled toward the detected player
-                 whose box (widened for reach) holds the shuttle   (shot_finder.py)
+                 whose box (widened for reach) holds the shuttle, or, right after a rally
+                 shot, the closest player on the other side      (shot_finder.py)
   3. shots       flights that cross the net are rally shots, each with its 3D fit
   4. rallies     rally shots close in time are one rally; the flight right after its last
                  rally shot is its final shot (into the net or onto the floor)
@@ -31,7 +32,7 @@ from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
 from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
-from clearshot.shot_finder import HitterAt, find_rallies, rally_winners
+from clearshot.shot_finder import HitterAt, Side, find_rallies, rally_winners, side_of
 
 HALF_LEN = COURT_LENGTH_M / 2
 HALF_W = {"singles": 2.59, "doubles": COURT_WIDTH_M / 2}
@@ -54,21 +55,31 @@ REACH = 0.6  # a box widened by this fraction of its width (sides) and height (u
 def hitter_lookup(poses: list[dict]) -> HitterAt:
     """Where the hitter stands (court m) at a frame: the on-court person whose box, widened
     by REACH for the arm and racket, holds the shuttle; the closest box centre if several do.
-    People are detected every few frames; the nearest detected frame is used."""
+    Given a side of the net: the person on that side whose widened box is closest to the
+    shuttle in the picture, even if it doesn't hold it. People are detected every few
+    frames; the nearest detected frame is used."""
     people = {
         p["frame"]: [(q["box"], q["foot_m"][:2]) for q in p["people"] if q.get("on_court")]
         for p in poses
     }
     keys = np.array(sorted(people))
 
-    def hitter_at(frame: int, px: np.ndarray) -> np.ndarray | None:
+    def hitter_at(frame: int, px: np.ndarray, side: Side | None = None) -> np.ndarray | None:
         if not len(keys):
             return None
         k = int(keys[np.argmin(np.abs(keys - frame))])
         best = None
         for (x1, y1, x2, y2), foot in people[k]:
             w, h = x2 - x1, y2 - y1
-            if x1 - REACH * w <= px[0] <= x2 + REACH * w and y1 - REACH * h <= px[1] <= y2:
+            if side is not None:
+                if side_of(foot[1]) != side:
+                    continue
+                dx = max(x1 - REACH * w - px[0], 0, px[0] - x2 - REACH * w)
+                dy = max(y1 - REACH * h - px[1], 0, px[1] - y2)
+                d = np.hypot(dx, dy)  # 0 inside the widened box
+                if best is None or d < best[0]:
+                    best = (d, foot)
+            elif x1 - REACH * w <= px[0] <= x2 + REACH * w and y1 - REACH * h <= px[1] <= y2:
                 d = np.hypot(px[0] - (x1 + x2) / 2, px[1] - (y1 + y2) / 2)
                 if best is None or d < best[0]:
                     best = (d, foot)

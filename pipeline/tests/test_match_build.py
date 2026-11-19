@@ -92,3 +92,25 @@ def test_hitter_lookup_picks_the_on_court_box_that_holds_the_shuttle():
     np.testing.assert_allclose(at(12, np.array([230.0, 60.0])), [1.0, -4.0])  # within reach
     np.testing.assert_allclose(at(12, np.array([550.0, 200.0])), [-1.0, -3.0])
     assert at(12, np.array([350.0, 200.0])) is None  # between the two: nobody
+
+
+def test_hitter_lookup_on_a_given_side_takes_the_closest_player_there():
+    from clearshot.match_build import hitter_lookup
+
+    poses = [
+        {
+            "frame": 10,
+            "people": [
+                {"box": [100, 300, 300, 700], "on_court": True, "foot_m": [0.5, -3.0]},  # near
+                {"box": [150, 250, 200, 350], "on_court": True, "foot_m": [0.5, 4.0]},  # far
+                {"box": [700, 250, 750, 350], "on_court": True, "foot_m": [-1.0, 5.0]},  # far
+            ],
+        }
+    ]
+    at = hitter_lookup(poses)
+    shuttle = np.array([180.0, 320.0])  # inside both the near box and the first far box
+    np.testing.assert_allclose(at(10, shuttle, "far"), [0.5, 4.0])
+    np.testing.assert_allclose(at(10, shuttle, "near"), [0.5, -3.0])
+    # far side, held by nobody: still the closest far player
+    np.testing.assert_allclose(at(10, np.array([600.0, 300.0]), "far"), [-1.0, 5.0])
+    assert hitter_lookup([{"frame": 0, "people": []}])(0, shuttle, "far") is None

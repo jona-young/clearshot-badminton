@@ -8,6 +8,7 @@ from clearshot.shot_finder import (
     Piece,
     Rally,
     _fit,
+    drop_moving_starts,
     find_pieces,
     find_rallies,
     group_rallies,
@@ -118,6 +119,16 @@ def test_a_short_rally_without_a_serve_is_dropped():
     assert group_rallies(two_high, FPS) == []
     three_high = [*two_high, piece(180, 220, True, z=2.5)]
     assert len(group_rallies(three_high, FPS)) == 1
+
+
+def test_a_short_rally_that_starts_while_players_walk_is_dropped():
+    pass_back = Rally(shots=[piece(100, 140, True), piece(140, 180, True)])
+    long_rally = Rally(shots=[piece(500 + 40 * i, 540 + 40 * i, True) for i in range(4)])
+    serve = Rally(shots=[piece(1000, 1040, True), piece(1040, 1080, True)])
+    moved = {100: 0.8, 500: 0.8, 1000: 0.1}  # walking, walking, still
+    kept = drop_moving_starts([pass_back, long_rally, serve], moved.get)
+    assert kept == [long_rally, serve]  # a long rally is kept: its serve may have been missed
+    assert drop_moving_starts([pass_back], lambda f: None) == [pass_back]  # unknown: kept
 
 
 def flight_to_floor(start: int, v0: list[float], y0: float = -4.0, z0: float = 2.0) -> Piece:

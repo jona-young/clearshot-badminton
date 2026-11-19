@@ -114,3 +114,18 @@ def test_hitter_lookup_on_a_given_side_takes_the_closest_player_there():
     # far side, held by nobody: still the closest far player
     np.testing.assert_allclose(at(10, np.array([600.0, 300.0]), "far"), [-1.0, 5.0])
     assert hitter_lookup([{"frame": 0, "people": []}])(0, shuttle, "far") is None
+
+
+def test_players_moved_is_the_middle_distance_each_player_moved_in_1_s():
+    from clearshot.match_build import players_moved_lookup
+
+    def at(frame, feet):
+        return {"frame": frame, "people": [{"on_court": True, "foot_m": f} for f in feet]}
+
+    poses = [
+        at(0, [[0.0, -3.0], [1.0, -5.0], [0.0, 4.0]]),
+        at(30, [[0.0, -3.1], [1.0, -5.0], [2.0, 4.0]]),  # still, still, walked 2 m
+    ]
+    moved = players_moved_lookup(poses, fps=30.0)
+    assert abs(moved(30) - 0.1) < 1e-9
+    assert players_moved_lookup([], fps=30.0)(30) is None

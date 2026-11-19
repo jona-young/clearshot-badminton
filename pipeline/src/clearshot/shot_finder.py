@@ -63,6 +63,18 @@ serves missed 15 -> 14 of 46, rally starts found 30 -> 31, fake rallies 31 -> 29
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
 
+Fake rallies in the pause: players knock the shuttle back to the server, and 2-3 of those
+hits can look like a short rally. Before a real serve the players stand still; while they
+pass the shuttle back they walk. So a rally of SHORT_RALLY_SHOTS shots or fewer is dropped
+when the players moved more than STILL_M in the 1 s before its first shot (the middle value
+over the players on court of how far each one's feet moved). Longer rallies are kept: when
+a serve is missed, a real rally is found starting partway through, when everyone is already
+moving. On the bench before a real serve the typical player moved ~0.12 m (42 of 46 serves
+under 0.3 m), before the 11 fake rallies ~0.8 m (none under 0.3 m). Result: fake hits
+between rallies 44 -> 18, fake rallies 29 -> 18, winners 31/7 -> 35/3 right/wrong, no real
+hits lost. The margin is thin (the closest fake rally moved 0.35 m) and both settings were
+picked on the same 8 clips.
+
 Serves: a serve is hit below 1.15 m. The fitted contact comes out ~0.2 m high, so a shot
 whose fit starts at most SERVE_Z_M high "looks like a serve". On the bench (8 clips), 25 of
 28 found serves came after a pause of 1 s+ since the last rally shot; inside rallies the
@@ -126,6 +138,8 @@ MIN_SHOTS_NO_SERVE = 3  # shots a rally needs when its first shot doesn't look l
 ALTERNATE_GAP_S = 1.0  # a flight starting this soon after a rally shot is hit from the other side
 START_BACK_S = 0.25  # how far before its first dot a shot's real hit may be
 OFF_DOT_PX = 15.0  # a dot this far off a flight is off it; further costs no more
+STILL_M = 0.3  # players moved at most this far in the 1 s before a real serve
+SHORT_RALLY_SHOTS = 3  # rallies this short are dropped if the players were moving before them
 LANDING_TRACKED_S = 0.3  # a landing is trusted when the dots end at most this long before it
 HALF_LEN_M = COURT_LENGTH_M / 2
 
@@ -184,6 +198,8 @@ def other_side(side: Side) -> Side:
 # frame, shuttle pixel at that frame, side of the net the hitter must be on (or None: any)
 # -> where the hitter stands on the court (m), or None if nobody fits
 HitterAt = Callable[[int, np.ndarray, "Side | None"], "np.ndarray | None"]
+# how far a typical player's feet moved (m) in the 1 s before a frame; None if unknown
+PlayersMoved = Callable[[int], "float | None"]
 
 
 def _fit(
@@ -459,6 +475,18 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
     return rallies
 
 
+def drop_moving_starts(rallies: list[Rally], players_moved: PlayersMoved) -> list[Rally]:
+    """Drop short rallies that start while the players are walking about: the shuttle
+    passed back between rallies, not a serve."""
+    out = []
+    for rally in rallies:
+        moved = players_moved(rally.shots[0].start)
+        short = len(rally.shots) <= SHORT_RALLY_SHOTS
+        if not (short and moved is not None and moved > STILL_M):
+            out.append(rally)
+    return out
+
+
 # ---- 4. winners --------------------------------------------------------------------------
 
 
@@ -500,10 +528,14 @@ def find_rallies(
     vis: np.ndarray,
     fps: float,
     hitter_at: HitterAt | None = None,
+    players_moved: PlayersMoved | None = None,
 ) -> list[Rally]:
     pieces = find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at)
     if hitter_at is not None:
         pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = move_starts_back(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = refit_serves(pieces, cam, x, y, vis, fps, hitter_at)
-    return group_rallies(pieces, fps)
+    rallies = group_rallies(pieces, fps)
+    if players_moved is not None:
+        rallies = drop_moving_starts(rallies, players_moved)
+    return rallies

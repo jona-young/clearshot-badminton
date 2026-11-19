@@ -32,7 +32,14 @@ from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
 from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
-from clearshot.shot_finder import HitterAt, Side, find_rallies, rally_winners, side_of
+from clearshot.shot_finder import (
+    HitterAt,
+    PlayersMoved,
+    Side,
+    find_rallies,
+    rally_winners,
+    side_of,
+)
 
 HALF_LEN = COURT_LENGTH_M / 2
 HALF_W = {"singles": 2.59, "doubles": COURT_WIDTH_M / 2}
@@ -88,6 +95,30 @@ def hitter_lookup(poses: list[dict]) -> HitterAt:
     return hitter_at
 
 
+def players_moved_lookup(poses: list[dict], fps: float) -> PlayersMoved:
+    """How far a typical player moved (m) in the 1 s before a frame: for each person on
+    court then, the distance from their feet to the closest feet 1 s earlier; the middle
+    value of those. None if nobody is on court at either time."""
+    people = {
+        p["frame"]: [np.asarray(q["foot_m"][:2], float) for q in p["people"] if q.get("on_court")]
+        for p in poses
+    }
+    keys = np.array(sorted(people))
+
+    def nearest(frame: float) -> list[np.ndarray]:
+        return people[int(keys[np.argmin(np.abs(keys - frame))])]
+
+    def players_moved(frame: int) -> float | None:
+        if not len(keys):
+            return None
+        now, before = nearest(frame), nearest(frame - fps)
+        if not now or not before:
+            return None
+        return float(np.median([min(np.linalg.norm(p - b) for b in before) for p in now]))
+
+    return players_moved
+
+
 # ---- 6. players --------------------------------------------------------------------------
 
 
@@ -138,7 +169,15 @@ def build_match(
 
     # 2-4. shots and rallies, found by growing 3D flights
     rallies_out = []
-    rallies = find_rallies(cam, x, y, vis, fps, hitter_at=hitter_lookup(doc["poses"]))
+    rallies = find_rallies(
+        cam,
+        x,
+        y,
+        vis,
+        fps,
+        hitter_at=hitter_lookup(doc["poses"]),
+        players_moved=players_moved_lookup(doc["poses"], fps),
+    )
     winners = rally_winners(rallies, fps, HALF_W[fmt])
     for rally, winner in zip(rallies, winners, strict=True):
         shots_out = []

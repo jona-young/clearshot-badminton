@@ -3,17 +3,19 @@
 Crude first version (docs/PLAN.md step 9d). In order:
   1. camera      calibrate from the 4 corners                    (physics/calibrate.py)
   2. hits        grow 3D flights along the shuttle track; where one stops fitting, there
-                 was a hit                                       (shot_finder.py)
+                 was a hit; each flight's start is pulled toward the detected player
+                 whose box (widened for reach) holds the shuttle   (shot_finder.py)
   3. shots       flights that cross the net are rally shots, each with its 3D fit
   4. rallies     rally shots close in time are one rally; the flight right after its last
                  rally shot is its final shot (into the net or onto the floor)
-  5. results     speed, peak height and, for the last shot, the landing, read off the fit
+  5. results     speed, peak height and, for the last shot, the landing, read off the fit;
+                 the rally winner from that landing, or else from who serves next
   6. players     who hit: the side of the net and left/right of the shot's start point
   7. output      a dict that validates against the shared match schema
 
 Known gaps, on purpose for a first version: no player tracks or heatmaps yet, players are
 named by position (left/right on each side) rather than followed through the match, a rally
-with a single hit (a serve fault) is dropped, and nobody is named the rally winner.
+with a single hit (a serve fault) is dropped, and the winner is wrong about 1 rally in 5.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
 from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
-from clearshot.shot_finder import find_rallies
+from clearshot.shot_finder import HitterAt, find_rallies, rally_winners
 
 HALF_LEN = COURT_LENGTH_M / 2
 HALF_W = {"singles": 2.59, "doubles": COURT_WIDTH_M / 2}
@@ -42,6 +44,37 @@ MODELS = [
 
 def r(values, nd: int) -> list[float]:
     return [round(float(v), nd) for v in values]
+
+
+# ---- 2. hitter lookup ---------------------------------------------------------------------
+
+REACH = 0.6  # a box widened by this fraction of its width (sides) and height (upward)
+
+
+def hitter_lookup(poses: list[dict]) -> HitterAt:
+    """Where the hitter stands (court m) at a frame: the on-court person whose box, widened
+    by REACH for the arm and racket, holds the shuttle; the closest box centre if several do.
+    People are detected every few frames; the nearest detected frame is used."""
+    people = {
+        p["frame"]: [(q["box"], q["foot_m"][:2]) for q in p["people"] if q.get("on_court")]
+        for p in poses
+    }
+    keys = np.array(sorted(people))
+
+    def hitter_at(frame: int, px: np.ndarray) -> np.ndarray | None:
+        if not len(keys):
+            return None
+        k = int(keys[np.argmin(np.abs(keys - frame))])
+        best = None
+        for (x1, y1, x2, y2), foot in people[k]:
+            w, h = x2 - x1, y2 - y1
+            if x1 - REACH * w <= px[0] <= x2 + REACH * w and y1 - REACH * h <= px[1] <= y2:
+                d = np.hypot(px[0] - (x1 + x2) / 2, px[1] - (y1 + y2) / 2)
+                if best is None or d < best[0]:
+                    best = (d, foot)
+        return None if best is None else np.asarray(best[1], float)
+
+    return hitter_at
 
 
 # ---- 6. players --------------------------------------------------------------------------
@@ -94,7 +127,9 @@ def build_match(
 
     # 2-4. shots and rallies, found by growing 3D flights
     rallies_out = []
-    for rally in find_rallies(cam, x, y, vis, fps):
+    rallies = find_rallies(cam, x, y, vis, fps, hitter_at=hitter_lookup(doc["poses"]))
+    winners = rally_winners(rallies, fps, HALF_W[fmt])
+    for rally, winner in zip(rallies, winners, strict=True):
         shots_out = []
         for j, shot in enumerate(rally.shots):
             fit = shot.fit
@@ -145,6 +180,7 @@ def build_match(
                     "end_frame": last_shot["end_frame"],
                     "start_s": first["hit_s"],
                     "end_s": last_shot["end_s"],
+                    "winner_team": None if winner is None else ("A" if winner == "near" else "B"),
                     "shots": shots_out,
                 }
             )

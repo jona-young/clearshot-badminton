@@ -10,10 +10,28 @@ the next flight starts there.
                and its flight crosses the net at least NET_MIN_M high (a real shot clears the
                1.55 m net; the fitted height is rough, so the bar is lower)
   3. rallies   rally shots close in time are one rally; the piece right after a rally's last
-               rally shot is its final shot (into the net or onto the floor), if it fits
+               rally shot is its final shot (into the net or onto the floor), if it fits.
+               A serve after a pause starts a new rally, and a short rally needs a serve
+               (see "Serves" below)
 
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
+
+Serves: a serve is hit below 1.15 m. The fitted contact comes out ~0.2 m high, so a shot
+whose fit starts at most SERVE_Z_M high "looks like a serve". On the bench (8 clips), 25 of
+28 found serves came after a pause of 1 s+ since the last rally shot; inside rallies the
+median pause is 0.15 s. So a serve-like shot after SERVE_PAUSE_S starts a new rally. This
+cuts off the shuttle passed back over the net before a serve, which used to join the rally.
+A rally that doesn't start with a serve-like shot (its serve was missed, or it is junk)
+needs 3+ shots. Requiring more drops real rallies whose serve was missed.
+
+Winner (rally_winners): the last shot's landing decides: in, across the net -> the hitter's
+side wins; out, or on the hitter's own side (into the net) -> the hitter's side loses. The
+fitted net height is too rough to call a net fault from. The landing is trusted only when
+the dots follow the shuttle to within LANDING_TRACKED_S of the floor: often the rally's real
+last shot is missed, and then our "last shot" was returned and its landing means nothing.
+Then the next rally's serve gives a hint: the winner serves next. Only a hint, as players
+sometimes pass the shuttle to the wrong side and back. On the bench: 29 right, 7 wrong of 36.
 
 Speed: a full 3D fit takes ~0.1-0.5 s, so refitting at every new dot costs ~12 min per
 minute of video. Instead a new dot is first compared with where the current flight says it
@@ -33,6 +51,7 @@ are mostly dots on something else (a serve, a high shot leaving the frame).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -55,6 +74,11 @@ NET_MIN_M = 1.2  # a rally shot's fitted flight crosses the net at least this hi
 COURT_MARGIN_M = 1.5  # a shot starts at most this far outside the court lines
 MAX_GAP_S = MAX_FLIGHT_S  # rally shots further apart (end to next start) are two rallies:
 # a gap is allowed for one missed shot, e.g. a high clear that left the top of the frame
+SERVE_Z_M = 1.6  # a shot whose fit starts at most this high looks like a serve
+SERVE_PAUSE_S = 1.0  # a serve-like shot this long after the last rally shot starts a rally
+MIN_SHOTS_NO_SERVE = 3  # shots a rally needs when its first shot doesn't look like a serve
+LANDING_TRACKED_S = 0.3  # a landing is trusted when the dots end at most this long before it
+HALF_LEN_M = COURT_LENGTH_M / 2
 
 
 @dataclass
@@ -72,6 +96,10 @@ class Piece:
             abs(x) <= COURT_WIDTH_M / 2 + COURT_MARGIN_M
             and abs(y) <= COURT_LENGTH_M / 2 + COURT_MARGIN_M
         )
+
+    @property
+    def serve_like(self) -> bool:
+        return self.fit.p0[2] <= SERVE_Z_M
 
     @cached_property
     def net_height(self) -> float | None:
@@ -93,15 +121,25 @@ class Piece:
 # ---- 1. pieces ---------------------------------------------------------------------------
 
 
+# frame, shuttle pixel at that frame -> where the hitter stands on the court (m), or None
+HitterAt = Callable[[int, np.ndarray], "np.ndarray | None"]
+
+
 def _fit(
-    cam: Camera, frames: np.ndarray, px: np.ndarray, fps: float, guess: FitResult | None = None
+    cam: Camera,
+    frames: np.ndarray,
+    px: np.ndarray,
+    fps: float,
+    guess: FitResult | None = None,
+    start_xy: np.ndarray | None = None,
 ) -> FitResult | None:
     """One flight through these dots, or None if they don't make one (well enough).
-    guess: the fit of the same flight with fewer dots, to start from (faster)."""
+    guess: the fit of the same flight with fewer dots, to start from (faster).
+    start_xy: where the hitter stands, to pull the flight's start toward."""
     if len(frames) < MIN_DOTS:
         return None
     t = (frames - frames[0]) / fps
-    fit, keep = fit_shot_robust(cam, t, px, guess=guess)
+    fit, keep = fit_shot_robust(cam, t, px, guess=guess, start_xy=start_xy)
     if fit is None or keep.mean() < MIN_KEEP:
         return None
     err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
@@ -113,7 +151,12 @@ def _fit(
 
 
 def find_pieces(
-    cam: Camera, x: np.ndarray, y: np.ndarray, vis: np.ndarray, fps: float
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt | None = None,
 ) -> list[Piece]:
     """Grow flights along the whole track. Each piece starts where the previous one stopped
     fitting (a hit), or, after a stretch that fits nothing, at the first frame that fits."""
@@ -126,7 +169,8 @@ def find_pieces(
     while i + MIN_DOTS <= len(frames):
         s = frames[i]
         j = i + MIN_DOTS  # dots [i, j) are in the flight
-        fit = _fit(cam, frames[i:j], px_all[i:j], fps)
+        xy = hitter_at(int(s), px_all[i]) if hitter_at else None
+        fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy)
         if fit is None or frames[j - 1] - s > max_len:
             i = int(np.searchsorted(frames, s + skip))
             continue
@@ -138,14 +182,14 @@ def find_pieces(
                 unchecked += 1
                 j += 1
                 continue
-            new = _fit(cam, frames[i : j + 1], px_all[i : j + 1], fps, guess=fit)
+            new = _fit(cam, frames[i : j + 1], px_all[i : j + 1], fps, guess=fit, start_xy=xy)
             if new is None:
                 break
             fit, unchecked = new, 0
             j += 1
         # The stored fit covers every dot of the piece and starts fresh: a warm-started fit
         # can settle on a worse flight (e.g. the wrong net height), which matters downstream.
-        fit = _fit(cam, frames[i:j], px_all[i:j], fps) or fit
+        fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy) or fit
         pieces.append(Piece(start=int(s), end=int(frames[j - 1]), fit=fit))
         i = j - 1  # the last dot that fit is where the next flight starts (the hit)
     return pieces
@@ -160,14 +204,18 @@ class Rally:
 
 
 def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
-    """Rally shots close in time are one rally. A rally needs 2+ shots, counting its final
-    shot (the piece right after its last rally shot, if that piece starts on court)."""
+    """Rally shots close in time are one rally, unless a serve-like shot comes after a pause.
+    A rally needs 2+ shots, counting its final shot (the piece right after its last rally
+    shot, if that piece starts on court), or MIN_SHOTS_NO_SERVE if it doesn't start like a
+    serve."""
     is_shot = [p.rally_shot for p in pieces]
     runs: list[list[int]] = []
     for k, p in enumerate(pieces):
         if not is_shot[k]:
             continue
-        if runs and p.start - pieces[runs[-1][-1]].end <= MAX_GAP_S * fps:
+        gap = p.start - pieces[runs[-1][-1]].end if runs else None
+        new_serve = gap is not None and p.serve_like and gap >= SERVE_PAUSE_S * fps
+        if gap is not None and gap <= MAX_GAP_S * fps and not new_serve:
             runs[-1].append(k)
         else:
             runs.append([k])
@@ -180,12 +228,57 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
         )
         if final:
             shots.append(pieces[nxt])
-        if len(shots) >= 2:
+        if len(shots) >= (2 if shots[0].serve_like else MIN_SHOTS_NO_SERVE):
             rallies.append(Rally(shots=shots))
     return rallies
 
 
+# ---- 4. winners --------------------------------------------------------------------------
+
+Side = str  # "near" (y < 0, the camera's side of the net) or "far"
+
+
+def side_of(y: float) -> Side:
+    return "near" if y < 0 else "far"
+
+
+def by_landing(rally: Rally, fps: float, half_w: float) -> tuple[Side, bool] | None:
+    """Winning side from where the last shot lands, and whether that landing is trusted.
+    None if the fitted flight never reaches the floor. half_w: half the court's width for
+    this format (singles is narrower)."""
+    last = rally.shots[-1]
+    flight = last.fit.flight()
+    if not flight.landed:
+        return None
+    hitter = side_of(last.fit.p0[1])
+    other = "far" if hitter == "near" else "near"
+    x, y = flight.position(flight.t_end)[:2]
+    good = side_of(y) != hitter and abs(x) <= half_w and abs(y) <= HALF_LEN_M
+    tracked = flight.t_end - (last.end - last.start) / fps <= LANDING_TRACKED_S
+    return (hitter if good else other), tracked
+
+
+def rally_winners(rallies: list[Rally], fps: float, half_w: float) -> list[Side | None]:
+    """Winning side of each rally: a trusted landing, else the side the next rally is
+    served from (if its first shot looks like a serve), else the untrusted landing."""
+    out: list[Side | None] = []
+    for i, rally in enumerate(rallies):
+        land = by_landing(rally, fps, half_w)
+        nxt = rallies[i + 1].shots[0] if i + 1 < len(rallies) else None
+        hint = side_of(nxt.fit.p0[1]) if nxt is not None and nxt.serve_like else None
+        if land is not None and land[1]:
+            out.append(land[0])
+        else:
+            out.append(hint or (land[0] if land else None))
+    return out
+
+
 def find_rallies(
-    cam: Camera, x: np.ndarray, y: np.ndarray, vis: np.ndarray, fps: float
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt | None = None,
 ) -> list[Rally]:
-    return group_rallies(find_pieces(cam, x, y, vis, fps), fps)
+    return group_rallies(find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at), fps)

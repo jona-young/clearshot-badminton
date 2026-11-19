@@ -4,7 +4,14 @@ from clearshot.physics.camera import Camera
 from clearshot.physics.fit import FitResult
 from clearshot.physics.flight import DEFAULT_K
 from clearshot.physics.synth import synth_match
-from clearshot.shot_finder import Piece, find_pieces, find_rallies, group_rallies
+from clearshot.shot_finder import (
+    Piece,
+    Rally,
+    find_pieces,
+    find_rallies,
+    group_rallies,
+    rally_winners,
+)
 
 CAM = Camera.look_at()
 FPS = 60.0
@@ -46,10 +53,11 @@ def test_a_track_shorter_than_one_flight_gives_no_pieces():
     assert find_pieces(CAM, x, x, np.ones(5, bool), FPS) == []
 
 
-def piece(start: int, end: int, over_net: bool) -> Piece:
-    """A shot from the near side: high over the net, or a low push that drops short."""
+def piece(start: int, end: int, over_net: bool, z: float = 1.5) -> Piece:
+    """A shot from the near side hit at height z (1.5 m looks like a serve): high over the
+    net, or a low push that drops short."""
     v0 = [0.0, 14.0, 5.0] if over_net else [0.0, 3.0, 0.0]
-    fit = FitResult(p0=np.array([0.0, -4.0, 1.5]), v0=np.array(v0), k=DEFAULT_K, rmse_px=1.0,
+    fit = FitResult(p0=np.array([0.0, -4.0, z]), v0=np.array(v0), k=DEFAULT_K, rmse_px=1.0,
                     n_points=end - start)  # fmt: skip
     return Piece(start=start, end=end, fit=fit)
 
@@ -76,9 +84,68 @@ def test_rally_shots_close_in_time_are_one_rally_with_a_final_shot():
 
 
 def test_one_missed_shot_does_not_split_a_rally():
-    # a high clear lost off the top of the frame leaves a ~2 s gap between rally shots
-    pieces = [piece(100, 140, True), piece(140, 180, True), piece(300, 340, True)]
+    # a high clear lost off the top of the frame leaves a ~2 s gap between rally shots; the
+    # shot after it is hit overhead (2.5 m), so it doesn't look like a serve
+    pieces = [piece(100, 140, True), piece(140, 180, True), piece(300, 340, True, z=2.5)]
     assert len(group_rallies(pieces, FPS)) == 1
     pieces[2] = piece(400, 440, True)  # 3.7 s later: more than one flight, so not this rally
     rallies = group_rallies(pieces, FPS)  # (and alone it is no rally: it is dropped)
     assert [[p.start for p in r.shots] for r in rallies] == [[100, 140]]
+
+
+def test_a_serve_after_a_pause_starts_a_new_rally():
+    # the shuttle passed back over the net (hit high, 2.2 m), then a 1.3 s pause, then a serve
+    pieces = [
+        piece(100, 140, True, z=2.2),
+        piece(140, 180, True, z=2.2),
+        piece(180, 200, False, z=2.2),
+        piece(260, 300, True),  # serve-like: hit at 1.5 m, 1.3 s after the last rally shot
+        piece(300, 340, True, z=2.5),
+    ]
+    rallies = group_rallies(pieces, FPS)
+    # the pass-back alone: 3 shots without a serve, so it is still a rally (unavoidable)
+    assert [[p.start for p in r.shots] for r in rallies] == [[100, 140, 180], [260, 300]]
+    # a low shot right after the last one (0.2 s) is just the next rally shot
+    pieces[3] = piece(212, 300, True)
+    assert len(group_rallies(pieces, FPS)) == 1
+
+
+def test_a_short_rally_without_a_serve_is_dropped():
+    two_high = [piece(100, 140, True, z=2.2), piece(140, 180, True, z=2.5)]
+    assert group_rallies(two_high, FPS) == []
+    three_high = [*two_high, piece(180, 220, True, z=2.5)]
+    assert len(group_rallies(three_high, FPS)) == 1
+
+
+def flight_to_floor(start: int, v0: list[float], y0: float = -4.0, z0: float = 2.0) -> Piece:
+    """A shot from (0, y0, z0) whose dots follow it all the way to the floor."""
+    fit = FitResult(p0=np.array([0.0, y0, z0]), v0=np.array(v0), k=DEFAULT_K, rmse_px=1.0,
+                    n_points=10)  # fmt: skip
+    t_end = fit.flight().t_end
+    return Piece(start=start, end=start + round(t_end * FPS), fit=fit)
+
+
+def test_the_winner_comes_from_where_the_last_shot_lands():
+    serve = piece(0, 30, True)
+    rally_in = Rally(shots=[serve, flight_to_floor(30, [0.0, 12.0, 4.0])])  # lands far side, in
+    rally_out = Rally(shots=[serve, flight_to_floor(30, [0.0, 40.0, 8.0])])  # past the baseline
+    rally_net = Rally(shots=[serve, flight_to_floor(30, [0.0, 2.0, 0.0])])  # drops on own side
+    assert rally_winners([rally_in], FPS, 3.05) == ["near"]
+    assert rally_winners([rally_out], FPS, 3.05) == ["far"]
+    assert rally_winners([rally_net], FPS, 3.05) == ["far"]
+
+
+def test_when_the_last_shot_was_cut_short_the_next_serve_decides():
+    # the last shot's dots stop 0.5 s after the hit, long before it would land "in": it was
+    # returned, so its landing means nothing; the next rally is served from the far side
+    cut = flight_to_floor(30, [0.0, 12.0, 4.0])
+    cut.end = 30 + round(0.5 * FPS)
+    far_serve = piece(500, 530, True)
+    far_serve.fit.p0[1] = 3.0
+    rallies = [
+        Rally(shots=[piece(0, 30, True), cut]),
+        Rally(shots=[far_serve, piece(530, 560, True)]),
+    ]
+    assert rally_winners(rallies, FPS, 3.05)[0] == "far"
+    rallies[1].shots[0].fit.p0[2] = 2.5  # next "serve" hit overhead: no hint, landing it is
+    assert rally_winners(rallies, FPS, 3.05)[0] == "near"

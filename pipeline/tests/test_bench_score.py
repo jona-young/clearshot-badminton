@@ -108,3 +108,18 @@ def test_shots_between_rallies_and_rally_starts_are_counted():
     card = score_clip(EXAMPLE, pred, identity)
     assert card["hits"]["between"] == 1 and card["hits"]["precision"] == 1.0
     assert card["rallies"] == {"matched": 1, "labelled": len(EXAMPLE.rallies), "found": 2}
+
+
+def test_winners_are_the_next_server_s_team():
+    r1 = EXAMPLE.rallies[0]  # served by p1 (team A); ends at 236
+    hits = [h.model_copy(update={"frame": h.frame + 500}) for h in r1.hits]
+    hits[0].player_id, hits[1].player_id = "p2", "p1"  # served by p2 (team B)
+    r2 = r1.model_copy(update={"hits": hits, "end_frame": r1.end_frame + 500})
+    lab = EXAMPLE.model_copy(update={"rallies": [r1, r2]})
+    pred = perfect()
+    pred.winners = [(120, 236, "B"), (620, 736, "A")]  # B won rally 1; rally 2's is unknown
+    assert score_clip(lab, pred, identity)["winners"] == {"right": 1, "wrong": 0, "known": 1}
+    pred.winners = [(130, 200, "A")]
+    assert score_clip(lab, pred, identity)["winners"] == {"right": 0, "wrong": 1, "known": 1}
+    pred.winners = [(130, 200, None)]  # no winner named: neither right nor wrong
+    assert score_clip(lab, pred, identity)["winners"] == {"right": 0, "wrong": 0, "known": 1}

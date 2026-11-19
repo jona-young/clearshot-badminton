@@ -65,3 +65,12 @@ def test_a_warm_started_fit_matches_a_fresh_one():
         warm = fit_shot(CAM, t, px, guess=fit_shot(CAM, t[:-5], px[:-5]))
         assert warm.rmse_px < fresh.rmse_px + 0.1
         assert np.allclose(warm.p0, fresh.p0, atol=0.05)
+
+
+def test_knowing_where_the_hitter_stands_fixes_the_depth_of_a_short_piece():
+    # the first ~0.15 s after a hit is nearly a straight line: depth is hard to read
+    for shot, t, px in list(shots_with_tracks(noise=1.0, rallies=2))[:6]:
+        true_p0 = np.array(shot["trajectory"]["p0_m"])
+        feet = true_p0[:2] + [0.3, -0.4]  # the hitter stands within reach of the shuttle
+        fit = fit_shot(CAM, t[:9], px[:9], start_xy=feet)
+        assert np.hypot(*(fit.p0[:2] - true_p0[:2])) < 1.0

@@ -74,3 +74,15 @@ def test_knowing_where_the_hitter_stands_fixes_the_depth_of_a_short_piece():
         feet = true_p0[:2] + [0.3, -0.4]  # the hitter stands within reach of the shuttle
         fit = fit_shot(CAM, t[:9], px[:9], start_xy=feet)
         assert np.hypot(*(fit.p0[:2] - true_p0[:2])) < 1.0
+
+
+def test_knowing_where_the_receiver_stands_fixes_the_depth_of_the_end():
+    # the same for the end of a short piece: it is where the next hitter stands
+    for shot, t, px in list(shots_with_tracks(noise=1.0, rallies=2))[:6]:
+        tr = shot["trajectory"]
+        p0, v0, k = np.array(tr["p0_m"]), np.array(tr["v0_mps"]), tr["drag_coeff"]
+        true_end = fly(p0, v0, k, t[:9])[-1]
+        receiver = true_end[:2] + [0.3, -0.4]  # within reach of the shuttle
+        fit = fit_shot(CAM, t[:9], px[:9], end_xy=receiver)
+        end = fly(fit.p0, fit.v0, fit.k, t[:9])[-1]
+        assert np.hypot(*(end[:2] - true_end[:2])) < 1.0

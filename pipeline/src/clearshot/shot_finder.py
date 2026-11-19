@@ -23,6 +23,26 @@ a rally shot's last dot, the closest player on the other side is used. A longer 
 hide a whole missed shot, after which the side would not flip. On the bench this found 26
 more of 370 labelled hits (60.5% -> 67.6%) with fewer false ones.
 
+A shot inside a rally also ends at the next hitter's racket, across the net. So when a
+flight's start used the side opposite the previous shot, and the flight stops at a dot it
+can't explain (the next hit), its final fit also pulls its end toward the closest player on
+the other side. Pinning both ends forces the flight across the net. Doing this for every
+flight let junk between rallies (the shuttle tossed back, carried) cross the net too: fake
+hits between rallies 34 -> 99. Even inside rallies, one fake shot made this way let the next
+junk piece get its end pulled, and so on (a 6-shot fake rally on one clip). So a flight
+doesn't get the end pull right after a piece that was a rally shot only because of its own
+end pull (checked with one more fit, without the pull, for those pieces). On the bench:
+hits found 67.6% -> 70.3%, fake hits between rallies 34 -> 45.
+
+The side rule above only looks back at the previous piece, and only when it is a rally shot.
+So after the rallies are found, a second pass (refit_inside_rallies) refits the pieces
+between two rally shots of a rally that are not rally shots themselves: the piece right
+after a shot from the side opposite that shot, the piece right before a shot from the side
+opposite the shot after (a single piece between two shots only if both agree). A refit is
+kept only if it makes the piece a rally shot. Pieces between rallies are never refit:
+letting them become shots lets junk in. On the bench: hits found 70.3% -> 71.4%, at a cost
+of a few seconds per clip.
+
 Junk between rallies (the shuttle held, carried, or the track sitting on another object)
 rarely fits a flight that crosses the net, so it doesn't start fake rallies.
 
@@ -154,14 +174,16 @@ def _fit(
     fps: float,
     guess: FitResult | None = None,
     start_xy: np.ndarray | None = None,
+    end_xy: np.ndarray | None = None,
 ) -> FitResult | None:
     """One flight through these dots, or None if they don't make one (well enough).
     guess: the fit of the same flight with fewer dots, to start from (faster).
-    start_xy: where the hitter stands, to pull the flight's start toward."""
+    start_xy: where the hitter stands, to pull the flight's start toward.
+    end_xy: where the next hitter stands, to pull the flight's last dot toward."""
     if len(frames) < MIN_DOTS:
         return None
     t = (frames - frames[0]) / fps
-    fit, keep = fit_shot_robust(cam, t, px, guess=guess, start_xy=start_xy)
+    fit, keep = fit_shot_robust(cam, t, px, guess=guess, start_xy=start_xy, end_xy=end_xy)
     if fit is None or keep.mean() < MIN_KEEP:
         return None
     err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
@@ -187,15 +209,18 @@ def find_pieces(
     max_len = MAX_FLIGHT_S * fps
     skip = max(1, round(SKIP_S * fps))
     pieces: list[Piece] = []
+    made_by_pull = False  # the previous piece is a rally shot only thanks to its end pull
     i = 0  # index into frames of the current start
     while i + MIN_DOTS <= len(frames):
         s = frames[i]
         j = i + MIN_DOTS  # dots [i, j) are in the flight
         xy = None
+        alternated = False  # the start was looked up opposite the previous shot
         if hitter_at is not None:
             prev = pieces[-1] if pieces else None
             if prev is not None and prev.rally_shot and s - prev.end <= ALTERNATE_GAP_S * fps:
                 xy = hitter_at(int(s), px_all[i], other_side(side_of(prev.fit.p0[1])))
+                alternated = xy is not None
             if xy is None:
                 xy = hitter_at(int(s), px_all[i], None)
         fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy)
@@ -203,6 +228,7 @@ def find_pieces(
             i = int(np.searchsorted(frames, s + skip))
             continue
         unchecked = 0  # dots accepted on the prediction since the last full fit
+        stopped_at_hit = False  # a dot the flight can't explain: the next piece starts here
         while j < len(frames) and frames[j] - s <= max_len:
             t = np.array([(frames[j] - s) / fps])
             pred = cam.project(fly(fit.p0, fit.v0, fit.k, t))[0]
@@ -212,15 +238,66 @@ def find_pieces(
                 continue
             new = _fit(cam, frames[i : j + 1], px_all[i : j + 1], fps, guess=fit, start_xy=xy)
             if new is None:
+                stopped_at_hit = True
                 break
             fit, unchecked = new, 0
             j += 1
+        end = int(frames[j - 1])
+        end_xy = None
+        if alternated and stopped_at_hit and not made_by_pull:
+            end_xy = hitter_at(end, px_all[j - 1], other_side(side_of(xy[1])))
         # The stored fit covers every dot of the piece and starts fresh: a warm-started fit
         # can settle on a worse flight (e.g. the wrong net height), which matters downstream.
-        fit = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy) or fit
-        pieces.append(Piece(start=int(s), end=int(frames[j - 1]), fit=fit))
+        final = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy, end_xy=end_xy)
+        made_by_pull = False
+        if end_xy is not None and final is not None and Piece(int(s), end, final).rally_shot:
+            plain = _fit(cam, frames[i:j], px_all[i:j], fps, start_xy=xy)
+            made_by_pull = plain is None or not Piece(int(s), end, plain).rally_shot
+        pieces.append(Piece(start=int(s), end=end, fit=final or fit))
         i = j - 1  # the last dot that fit is where the next flight starts (the hit)
     return pieces
+
+
+def refit_inside_rallies(
+    pieces: list[Piece],
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt,
+) -> list[Piece]:
+    """Second pass: inside each rally, refit the pieces between two rally shots that are not
+    rally shots, with the hitter on the side the shots around them give (see the top). A
+    refit replaces a piece only if it makes it a rally shot."""
+    frames = np.flatnonzero(vis)
+    px_all = np.c_[x[frames], y[frames]]
+    index = {id(p): k for k, p in enumerate(pieces)}
+    out = list(pieces)
+    for rally in group_rallies(pieces, fps):
+        shots = [index[id(p)] for p in rally.shots if p.rally_shot]
+        for a, b in zip(shots, shots[1:], strict=False):
+            between = list(range(a + 1, b))
+            if not between:
+                continue
+            after_a = other_side(side_of(pieces[a].fit.p0[1]))
+            before_b = other_side(side_of(pieces[b].fit.p0[1]))
+            if len(between) == 1:
+                todo = [(between[0], after_a)] if after_a == before_b else []
+            else:
+                todo = [(between[0], after_a), (between[-1], before_b)]
+            for k, side in todo:
+                p = pieces[k]
+                lo = int(np.searchsorted(frames, p.start))
+                hi = int(np.searchsorted(frames, p.end, "right"))
+                xy = hitter_at(p.start, px_all[lo], side)
+                end_xy = None
+                if pieces[k + 1].start == p.end:  # it ends at the next hit
+                    end_xy = hitter_at(p.end, px_all[hi - 1], other_side(side))
+                fit = _fit(cam, frames[lo:hi], px_all[lo:hi], fps, start_xy=xy, end_xy=end_xy)
+                if fit is not None and Piece(p.start, p.end, fit).rally_shot:
+                    out[k] = Piece(p.start, p.end, fit)
+    return out
 
 
 # ---- 2-3. shots and rallies --------------------------------------------------------------
@@ -303,4 +380,7 @@ def find_rallies(
     fps: float,
     hitter_at: HitterAt | None = None,
 ) -> list[Rally]:
-    return group_rallies(find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at), fps)
+    pieces = find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at)
+    if hitter_at is not None:
+        pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
+    return group_rallies(pieces, fps)

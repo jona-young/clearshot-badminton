@@ -47,7 +47,7 @@ def test_fast_smash_is_left_alone():
     # 120 px/frame: fast but continuous, under the 154 px/frame limit
     pts = line(0, 30, 100, 120, y=300)
     out, stats = clean(track(pts, 31), W, FPS)
-    assert stats == {"spikes": 0, "dropped": 0, "filled": 0, "segments": 1}
+    assert stats == {"spikes": 0, "still": 0, "dropped": 0, "filled": 0, "segments": 1}
     assert (out.source == TRACKNET).all()
 
 
@@ -99,3 +99,28 @@ def test_spike_next_to_a_still_object_is_not_moved():
     out, stats = clean(track(pts, 21), W, FPS)
     assert stats["spikes"] == 0
     assert out.x[10] == 1500.0
+
+
+def test_dot_on_a_still_spot_is_dropped():
+    # half a second on one spot (a mark on the wall), then a real flight
+    pts = {f: (900.0, 300.0) for f in range(30)} | line(40, 70, 200.0, 20.0)
+    out, stats = clean(track(pts, 80), W, FPS)
+    assert stats["still"] == 30
+    assert (out.source[:30] == NONE).all()
+    assert (out.source[40:71] == TRACKNET).all()
+
+
+def test_dot_hopping_between_still_spots_is_dropped():
+    # TrackNet jumps between four marks every frame: no run is long, each spot is still
+    spots = [(900.0, 300.0), (960.0, 330.0), (1000.0, 400.0), (1030.0, 270.0)]
+    pts = {f: spots[f % 4] for f in range(90)}
+    out, stats = clean(track(pts, 90), W, FPS)
+    assert stats["still"] == 90
+
+
+def test_slow_shuttle_at_the_top_of_a_lob_is_kept():
+    # 3 px per frame, slower than any real flight seen from the side: still not "still"
+    pts = line(0, 60, 500.0, 3.0)
+    out, stats = clean(track(pts, 61), W, FPS)
+    assert stats["still"] == 0
+    assert (out.source == TRACKNET).all()

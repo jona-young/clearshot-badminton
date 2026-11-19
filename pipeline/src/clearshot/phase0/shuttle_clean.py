@@ -12,6 +12,8 @@ Data structure
 Steps, in order
   1. fix_spikes      sliding window of 3 frames: a point that leaves and comes straight back
                      is replaced by the midpoint of its neighbours            -> source CLEANED
+     drop_still      points on a spot that holds a point for longer than a flying shuttle
+                     could (a mark on a wall, a shuttle lying on the floor)   -> source NONE
   2. find_segments   one pass that cuts the visible points into flights wherever the next point
                      is further than the shuttle could travel                 -> list[Segment]
   3. drop_intruders  pass over the (few) segments: a short segment that sits between two
@@ -43,6 +45,9 @@ class Limits:
     max_step: float  # furthest the shuttle can move in one frame
     spike_return: float  # a spike's neighbours are at most this far apart...
     spike_motion: float  # ...and at least this far, i.e. the flight around it is moving
+    still_r: float  # a "spot": points within this distance of each other...
+    still_window: int  # ...counted within this many frames either side...
+    still_frames: int  # ...that holds this many points is something still, not a flight
     max_gap: int  # longest hole (frames) that may be filled or bridged
     short_seg: int  # segments this short (frames) may be another object
     established: int  # ...but only judged between two segments at least this long
@@ -55,6 +60,9 @@ class Limits:
             max_step=0.08 * width * per_frame,
             spike_return=0.04 * width * per_frame,
             spike_motion=0.004 * width * per_frame,
+            still_r=0.004 * width,  # 8 px at 1920 wide
+            still_window=round(1.0 * fps),
+            still_frames=round(0.3 * fps),
             max_gap=max(1, round(0.05 * fps)),  # 50 ms
             short_seg=short,
             established=2 * short,
@@ -99,6 +107,40 @@ def fix_spikes(x: np.ndarray, y: np.ndarray, src: np.ndarray, lim: Limits) -> in
             src[b] = CLEANED
             fixed += 1
     return fixed
+
+
+def drop_still(x: np.ndarray, y: np.ndarray, src: np.ndarray, lim: Limits) -> int:
+    """Clear points on a still spot: one that holds still_frames or more points within
+    +-still_window frames. A flying shuttle crosses a still_r circle in a few frames, even at
+    the top of a lob. TrackNet also fires on still shuttle-like things (a mark on a wall, a
+    shuttle on the floor or in a hand), often hopping between a few of them every frame, so
+    points anywhere in the window count, not only consecutive ones; and once a spot is found
+    still, every point on it within the window goes (also the first and last visits, whose
+    windows are half empty). Measured on bench clip 001: 1 dropped point inside rallies was on
+    the labelled shuttle. Without this the shot finder fits such a spot as a flight straight
+    away from the camera. In place."""
+    n = len(x)
+    vis = src > 0
+    idx = np.arange(n)
+
+    def near_any(centre: np.ndarray) -> np.ndarray:
+        """Per point: how many points within the window are within still_r of it and in
+        `centre`."""
+        count = np.zeros(n, dtype=np.int64)
+        for d in range(-lim.still_window, lim.still_window + 1):
+            j = np.clip(idx + d, 0, n - 1)
+            inside = (idx + d >= 0) & (idx + d < n)
+            with np.errstate(invalid="ignore"):
+                near = np.hypot(x - x[j], y - y[j]) <= lim.still_r
+            count += inside & vis & centre[j] & near
+        return count
+
+    core = vis & (near_any(vis) >= lim.still_frames)
+    still = vis & (near_any(core) > 0)
+    src[still] = NONE
+    x[still] = np.nan
+    y[still] = np.nan
+    return int(still.sum())
 
 
 # ---- 2. segments -------------------------------------------------------------------------
@@ -186,12 +228,19 @@ def clean(track: ShuttleTrack, width: int, fps: float) -> tuple[ShuttleTrack, di
     src, conf = track.source.astype(np.int64).copy(), track.conf.copy()
 
     spikes = fix_spikes(x, y, src, lim)
+    still = drop_still(x, y, src, lim)
     segs = find_segments(x, y, src, lim)
     segs, dropped = drop_intruders(x, y, src, segs, lim)
     filled = fill_gaps(x, y, src, lim)
 
     conf[src == NONE] = np.nan
-    stats = {"spikes": spikes, "dropped": dropped, "filled": filled, "segments": len(segs)}
+    stats = {
+        "spikes": spikes,
+        "still": still,
+        "dropped": dropped,
+        "filled": filled,
+        "segments": len(segs),
+    }
     return ShuttleTrack(x=x, y=y, conf=conf, source=src), stats
 
 

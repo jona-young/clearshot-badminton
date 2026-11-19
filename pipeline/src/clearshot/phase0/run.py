@@ -311,8 +311,9 @@ def run(
     total = time.perf_counter() - t_all
     summary = summarize(info, n, raw, inpainted, poses, court, timer, total, device, pose_stride)
     summary += (
-        f"\nshuttle cleaning: {clean_stats['spikes']} spikes fixed, {clean_stats['dropped']} "
-        f"points on other objects dropped, {clean_stats['filled']} frames filled\n"
+        f"\nshuttle cleaning: {clean_stats['spikes']} spikes fixed, {clean_stats['still']} "
+        f"points on still things dropped, {clean_stats['dropped']} points on other objects "
+        f"dropped, {clean_stats['filled']} frames filled\n"
     )
     (out_dir / "summary.txt").write_text(summary)
     print(summary)

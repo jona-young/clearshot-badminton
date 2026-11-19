@@ -25,6 +25,14 @@ cuts off the shuttle passed back over the net before a serve, which used to join
 A rally that doesn't start with a serve-like shot (its serve was missed, or it is junk)
 needs 3+ shots. Requiring more drops real rallies whose serve was missed.
 
+Winner (rally_winners): the last shot's landing decides: in, across the net -> the hitter's
+side wins; out, or on the hitter's own side (into the net) -> the hitter's side loses. The
+fitted net height is too rough to call a net fault from. The landing is trusted only when
+the dots follow the shuttle to within LANDING_TRACKED_S of the floor: often the rally's real
+last shot is missed, and then our "last shot" was returned and its landing means nothing.
+Then the next rally's serve gives a hint: the winner serves next. Only a hint, as players
+sometimes pass the shuttle to the wrong side and back. On the bench: 29 right, 7 wrong of 36.
+
 Speed: a full 3D fit takes ~0.1-0.5 s, so refitting at every new dot costs ~12 min per
 minute of video. Instead a new dot is first compared with where the current flight says it
 should be; if it is close, it is accepted without a refit (~3.6 min per minute). A refit runs
@@ -69,6 +77,8 @@ MAX_GAP_S = MAX_FLIGHT_S  # rally shots further apart (end to next start) are tw
 SERVE_Z_M = 1.6  # a shot whose fit starts at most this high looks like a serve
 SERVE_PAUSE_S = 1.0  # a serve-like shot this long after the last rally shot starts a rally
 MIN_SHOTS_NO_SERVE = 3  # shots a rally needs when its first shot doesn't look like a serve
+LANDING_TRACKED_S = 0.3  # a landing is trusted when the dots end at most this long before it
+HALF_LEN_M = COURT_LENGTH_M / 2
 
 
 @dataclass
@@ -221,6 +231,46 @@ def group_rallies(pieces: list[Piece], fps: float) -> list[Rally]:
         if len(shots) >= (2 if shots[0].serve_like else MIN_SHOTS_NO_SERVE):
             rallies.append(Rally(shots=shots))
     return rallies
+
+
+# ---- 4. winners --------------------------------------------------------------------------
+
+Side = str  # "near" (y < 0, the camera's side of the net) or "far"
+
+
+def side_of(y: float) -> Side:
+    return "near" if y < 0 else "far"
+
+
+def by_landing(rally: Rally, fps: float, half_w: float) -> tuple[Side, bool] | None:
+    """Winning side from where the last shot lands, and whether that landing is trusted.
+    None if the fitted flight never reaches the floor. half_w: half the court's width for
+    this format (singles is narrower)."""
+    last = rally.shots[-1]
+    flight = last.fit.flight()
+    if not flight.landed:
+        return None
+    hitter = side_of(last.fit.p0[1])
+    other = "far" if hitter == "near" else "near"
+    x, y = flight.position(flight.t_end)[:2]
+    good = side_of(y) != hitter and abs(x) <= half_w and abs(y) <= HALF_LEN_M
+    tracked = flight.t_end - (last.end - last.start) / fps <= LANDING_TRACKED_S
+    return (hitter if good else other), tracked
+
+
+def rally_winners(rallies: list[Rally], fps: float, half_w: float) -> list[Side | None]:
+    """Winning side of each rally: a trusted landing, else the side the next rally is
+    served from (if its first shot looks like a serve), else the untrusted landing."""
+    out: list[Side | None] = []
+    for i, rally in enumerate(rallies):
+        land = by_landing(rally, fps, half_w)
+        nxt = rallies[i + 1].shots[0] if i + 1 < len(rallies) else None
+        hint = side_of(nxt.fit.p0[1]) if nxt is not None and nxt.serve_like else None
+        if land is not None and land[1]:
+            out.append(land[0])
+        else:
+            out.append(hint or (land[0] if land else None))
+    return out
 
 
 def find_rallies(

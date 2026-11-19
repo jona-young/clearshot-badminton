@@ -72,6 +72,7 @@ def test_a_synthetic_rally_comes_out_with_its_shots_and_landing():
     land = rally["shots"][-1]["landing"]["p_m"]
     assert np.hypot(*np.subtract(land, truth[-1]["landing"]["p_m"])) < 0.5
     assert all(s["landing"] is None for s in rally["shots"][:-1])
+    assert rally["winner_team"] == m["rallies"][0]["winner_team"]
 
 
 def test_hitter_lookup_picks_the_on_court_box_that_holds_the_shuttle():

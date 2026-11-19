@@ -31,6 +31,8 @@ START_HEIGHTS_M = (0.6, 1.5, 2.6)  # contact heights to try: low lift, drive, ov
 # A shot's start can be pulled toward where the hitter stands (start_xy): one camera can't see
 # depth, and a few dots after a hit fit flights at many depths almost equally well. Being
 # START_SIGMA_M away from start_xy costs as much as one dot START_WEIGHT_PX off its flight.
+# The same holds for the flight's last dot and end_xy: where the receiver stands, when the
+# flight ends at the next hit (shot_finder.py).
 START_SIGMA_M = 1.0  # feet-to-shuttle reach plus the error of the feet position
 START_WEIGHT_PX = 5.0
 
@@ -120,11 +122,13 @@ def fit_shot(
     px: np.ndarray,
     guess: FitResult | None = None,
     start_xy: np.ndarray | None = None,
+    end_xy: np.ndarray | None = None,
 ) -> FitResult:
     """t: seconds since the hit for each dot (ascending, t[0] may be > 0); px: (n, 2).
     guess: a fit of nearly the same dots (e.g. one dot fewer). The fit then starts from it
     alone instead of from START_HEIGHTS_M, which is ~3x faster.
-    start_xy: where the hitter stands on the court (m), if known; pulls the start toward it."""
+    start_xy: where the hitter stands on the court (m), if known; pulls the start toward it.
+    end_xy: where the receiver stands, if known; pulls the position at the last dot toward it."""
     t, px = np.asarray(t, float), np.asarray(px, float)
     fit_k = t[-1] - t[0] >= FIT_K_MIN_S
     pull = START_WEIGHT_PX / START_SIGMA_M
@@ -135,9 +139,17 @@ def fit_shot(
         return (proj - px).ravel()
 
     def residuals(params: np.ndarray) -> np.ndarray:
-        if start_xy is None:
-            return dots(params)
-        return np.concatenate([dots(params), (params[:2] - start_xy) * pull])
+        if end_xy is None:
+            if start_xy is None:
+                return dots(params)
+            return np.concatenate([dots(params), (params[:2] - start_xy) * pull])
+        # fly once for both the dots and the end position
+        pos = fly(params[:3], params[3:6], params[6] if fit_k else DEFAULT_K, t)
+        r = [(cam.project(pos) - px).ravel()]
+        if start_xy is not None:
+            r.append((params[:2] - start_xy) * pull)
+        r.append((pos[-1, :2] - end_xy) * pull)
+        return np.concatenate(r)
 
     best = None
     if guess is not None:
@@ -174,6 +186,7 @@ def fit_shot_robust(
     min_keep: float = 0.6,
     guess: FitResult | None = None,
     start_xy: np.ndarray | None = None,
+    end_xy: np.ndarray | None = None,
 ) -> tuple[FitResult, np.ndarray] | tuple[None, None]:
     """fit_shot, then drop dots that sit more than outlier_px off the fitted flight (another
     shuttle, a bad detection) and fit again, up to twice. Returns the fit and a mask of the
@@ -186,7 +199,9 @@ def fit_shot_robust(
     for _ in range(3):
         if keep.sum() < 8:
             return None, None
-        fit = fit_shot(cam, t[keep], px[keep], guess=guess, start_xy=start_xy)
+        # end_xy belongs to the last dot: if that dot is dropped, so is the pull
+        end = end_xy if keep[-1] else None
+        fit = fit_shot(cam, t[keep], px[keep], guess=guess, start_xy=start_xy, end_xy=end)
         err = np.linalg.norm(cam.project(fly(fit.p0, fit.v0, fit.k, t)) - px, axis=1)
         new_keep = err <= outlier_px
         if (new_keep == keep).all():

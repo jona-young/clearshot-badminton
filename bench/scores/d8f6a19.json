@@ -1,0 +1,317 @@
+{
+ "run": "d8f6a19",
+ "created_at": "2026-11-18T23:46:07+00:00",
+ "outputs": "bench/outputs/d8f6a19",
+ "totals": {
+  "shuttle": {
+   "recall": 0.8269,
+   "precision": 0.7322
+  },
+  "hits": {
+   "precision": 0.7934,
+   "recall": 0.5175,
+   "between": 28
+  },
+  "rallies": {
+   "matched": 17,
+   "labelled": 45,
+   "found": 48
+  },
+  "landing": {
+   "matched": 16,
+   "labelled": 25
+  },
+  "players": {
+   "id_switches": 47,
+   "coverage": 0.8941
+  }
+ },
+ "clips": {
+  "001": {
+   "shuttle": {
+    "recall": 0.8269,
+    "precision": 0.7322,
+    "median_error_px": 2.6,
+    "correct": 1252,
+    "visible": 1514,
+    "predicted": 1710
+   },
+   "hits": {
+    "precision": 0.8,
+    "recall": 0.5,
+    "matched": 16,
+    "predicted": 20,
+    "labelled": 32,
+    "between": 0
+   },
+   "rallies": {
+    "matched": 2,
+    "labelled": 4,
+    "found": 4
+   },
+   "landing": {
+    "mean_error_cm": 5.5,
+    "matched": 1,
+    "labelled": 3
+   },
+   "players": {
+    "id_switches": 47,
+    "coverage": 0.8941,
+    "matched": 2692,
+    "boxes": 3011
+   }
+  },
+  "002": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.9189,
+    "recall": 0.5484,
+    "matched": 34,
+    "predicted": 37,
+    "labelled": 62,
+    "between": 0
+   },
+   "rallies": {
+    "matched": 2,
+    "labelled": 6,
+    "found": 5
+   },
+   "landing": {
+    "mean_error_cm": 339.1,
+    "matched": 3,
+    "labelled": 5
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "003": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.6774,
+    "recall": 0.4773,
+    "matched": 21,
+    "predicted": 31,
+    "labelled": 44,
+    "between": 4
+   },
+   "rallies": {
+    "matched": 0,
+    "labelled": 4,
+    "found": 6
+   },
+   "landing": {
+    "mean_error_cm": 155.3,
+    "matched": 2,
+    "labelled": 2
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "004": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8444,
+    "recall": 0.6667,
+    "matched": 38,
+    "predicted": 45,
+    "labelled": 57,
+    "between": 8
+   },
+   "rallies": {
+    "matched": 5,
+    "labelled": 9,
+    "found": 10
+   },
+   "landing": {
+    "mean_error_cm": 87.3,
+    "matched": 4,
+    "labelled": 5
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "006": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.6786,
+    "recall": 0.38,
+    "matched": 19,
+    "predicted": 28,
+    "labelled": 50,
+    "between": 0
+   },
+   "rallies": {
+    "matched": 3,
+    "labelled": 6,
+    "found": 5
+   },
+   "landing": {
+    "mean_error_cm": 106.9,
+    "matched": 2,
+    "labelled": 3
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "007": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.871,
+    "recall": 0.5745,
+    "matched": 27,
+    "predicted": 31,
+    "labelled": 47,
+    "between": 2
+   },
+   "rallies": {
+    "matched": 3,
+    "labelled": 5,
+    "found": 9
+   },
+   "landing": {
+    "mean_error_cm": 308.9,
+    "matched": 1,
+    "labelled": 2
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "008": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.8462,
+    "recall": 0.3333,
+    "matched": 11,
+    "predicted": 13,
+    "labelled": 33,
+    "between": 5
+   },
+   "rallies": {
+    "matched": 1,
+    "labelled": 7,
+    "found": 5
+   },
+   "landing": {
+    "mean_error_cm": 454.8,
+    "matched": 2,
+    "labelled": 4
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  },
+  "009": {
+   "shuttle": {
+    "note": "not labelled",
+    "recall": null,
+    "precision": null,
+    "median_error_px": null,
+    "correct": 0,
+    "visible": 0,
+    "predicted": 0
+   },
+   "hits": {
+    "precision": 0.7027,
+    "recall": 0.5652,
+    "matched": 26,
+    "predicted": 37,
+    "labelled": 46,
+    "between": 9
+   },
+   "rallies": {
+    "matched": 1,
+    "labelled": 4,
+    "found": 4
+   },
+   "landing": {
+    "mean_error_cm": 296.4,
+    "matched": 1,
+    "labelled": 1
+   },
+   "players": {
+    "note": "not labelled",
+    "id_switches": 0,
+    "coverage": null,
+    "matched": 0,
+    "boxes": 0
+   }
+  }
+ }
+}

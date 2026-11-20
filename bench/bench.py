@@ -30,7 +30,7 @@ from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
 sys.path.insert(0, str(BENCH))
-from labels import ClipLabels, load  # noqa: E402
+from labels import ClipLabels, Part, load  # noqa: E402
 from score import Prediction, ratio, score_clip  # noqa: E402
 
 from clearshot.court import CourtPlane  # noqa: E402
@@ -300,6 +300,8 @@ def main() -> None:
     results = {}
     for video, label_path in clips:
         labels = load(label_path)
+        if Part.serves in labels.parts:
+            raise SystemExit(f"{label_path}: serves-only labels can't be benchmarked")
         out_dir = out_root / labels.clip.name
         frames = out_dir / "frames.json"
         if args.outputs is None and (args.rerun or not frames.exists()):

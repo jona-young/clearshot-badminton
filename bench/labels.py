@@ -33,6 +33,7 @@ class Part(StrEnum):
     events = "events"  # hits, rally ends, landings (always labelled)
     shuttle = "shuttle"  # the shuttle on every rally frame
     players = "players"  # player boxes
+    serves = "serves"  # only each rally's serve and end (training labels in train/labels/)
 
 
 class Camera(StrEnum):
@@ -114,7 +115,9 @@ class ClipLabels(_Strict):
     players: Annotated[list[Player], Field(min_length=2, max_length=4)]
     parts: list[Part] = [Part.events, Part.shuttle, Part.players]
     """What was labelled. An events-only clip (hits, rally ends, landings) has no shuttle points
-    and no player boxes, and bench reports those metrics as not labelled."""
+    and no player boxes, and bench reports those metrics as not labelled. A serves-only match
+    has just one hit per rally, the serve, plus the rally end: it says when play is live, for
+    training, and can't be benchmarked (its other hits weren't labelled)."""
     rallies: list[Rally]
     shuttle: list[Annotated[list[float], Field(min_length=3, max_length=3)]]
     """[frame, x_px, y_px] for every frame the match shuttle is visible. A rally frame that is
@@ -128,8 +131,13 @@ class ClipLabels(_Strict):
         want = 2 if self.clip.format == Format.singles else 4
         if len(ids) != len(self.players) or len(ids) != want:
             raise ValueError(f"{self.clip.format} needs {want} distinct player ids")
-        if Part.events not in self.parts:
-            raise ValueError("parts must include events")
+        if (Part.events in self.parts) == (Part.serves in self.parts):
+            raise ValueError("parts must include exactly one of events and serves")
+        if Part.serves in self.parts:
+            if set(self.parts) != {Part.serves}:
+                raise ValueError("a serves-only match has no other parts")
+            if bad := [i for i, r in enumerate(self.rallies) if len(r.hits) != 1]:
+                raise ValueError(f"serves-only: rallies {bad} need exactly one hit, the serve")
         if Part.shuttle not in self.parts and self.shuttle:
             raise ValueError("shuttle points given, but parts says the shuttle wasn't labelled")
         if Part.players not in self.parts and self.player_boxes.tracks:

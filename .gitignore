@@ -45,6 +45,10 @@ data/
 bench/clips/
 bench/outputs/
 
+# Training matches: videos and run outputs stay local; labels/ is committed
+train/clips/
+train/outputs/
+
 # OS / editors
 .DS_Store
 Thumbs.db

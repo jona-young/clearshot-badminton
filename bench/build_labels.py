@@ -17,6 +17,10 @@ Shuttle points between rallies are ignored. The result is checked with bench/lab
 about an hour for everything). No CVAT and no shuttle review: the court corners come from
 bench/clips/<clip>.court.json (a window opens to click them if it doesn't exist), players are
 p1/p2 (team A, near side at the start) and p3/p4 (team B), or p1/p2 in singles.
+
+--serves-only: a training match in train/ (train/clips/<match>.mp4, labelled with
+shuttle_label.py --train): each rally has only its serve and its rally end. Like
+--events-only otherwise; written to train/labels/<match>.json, never to bench/labels/.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from pathlib import Path
 import cv2
 
 BENCH = Path(__file__).resolve().parent
+TRAIN = BENCH.parent / "train"
 sys.path.insert(0, str(BENCH))
 from labels import ClipLabels, Part  # noqa: E402
 
@@ -89,9 +94,9 @@ def at(shapes: list, f: int) -> list[float] | None:
 
 
 def build(args) -> dict:
-    clip = args.clip
-    wip = json.loads((BENCH / "labels" / "wip" / f"{clip}.json").read_text())
-    cap = cv2.VideoCapture(str(BENCH / "clips" / f"{clip}.mp4"))
+    clip, root = args.clip, args.root
+    wip = json.loads((root / "labels" / "wip" / f"{clip}.json").read_text())
+    cap = cv2.VideoCapture(str(root / "clips" / f"{clip}.mp4"))
     fps = cap.get(cv2.CAP_PROP_FPS)
     w, h = (
         int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
@@ -104,7 +109,7 @@ def build(args) -> dict:
     problems: list[str] = []
     if args.events_only:
         tracks = []
-        corner = dict(zip(CORNERS, court_corners(clip), strict=True))
+        corner = dict(zip(CORNERS, court_corners(clip, root), strict=True))
         ids = ["p1", "p2"] if args.format == "singles" else ["p1", "p2", "p3", "p4"]
         players = {pid: {"team": "A" if pid in ("p1", "p2") else "B", "boxes": {}} for pid in ids}
     else:
@@ -146,6 +151,8 @@ def build(args) -> dict:
             land = [f for f in landings if rh[-1][0] < f <= e]
             if len(land) > 1:
                 problems.append(f"rally ending {e} has {len(land)} landings: {land}")
+            if args.serves_only and len(rh) > 1:
+                problems.append(f"rally ending {e} has {len(rh)} hits; only the serve is wanted")
             rallies.append(
                 {
                     "hits": [{"frame": f, "player_id": p} for f, p in rh],
@@ -178,7 +185,12 @@ def build(args) -> dict:
         raise SystemExit("not written:\n  " + "\n  ".join(problems))
 
     fmt = "singles" if len(players) == 2 else "doubles"
-    parts = [Part.events] if args.events_only else [Part.events, Part.shuttle, Part.players]
+    if args.serves_only:
+        parts = [Part.serves]
+    elif args.events_only:
+        parts = [Part.events]
+    else:
+        parts = [Part.events, Part.shuttle, Part.players]
     return {
         "kind": "clearshot.bench.labels",
         "version": 1,
@@ -214,16 +226,16 @@ def build(args) -> dict:
     }
 
 
-def court_corners(clip: str) -> list[list[float]]:
-    """The clip's court corners from bench/clips/<clip>.court.json; if it doesn't exist, click
+def court_corners(clip: str, root: Path = BENCH) -> list[list[float]]:
+    """The clip's court corners from <root>/clips/<clip>.court.json; if it doesn't exist, click
     them on frame 0 (same window as phase0 --court) and save it."""
     from clearshot.court import CourtPlane
 
-    path = BENCH / "clips" / f"{clip}.court.json"
+    path = root / "clips" / f"{clip}.court.json"
     if not path.exists():
         from clearshot.phase0.court_picker import pick_points
 
-        cap = cv2.VideoCapture(str(BENCH / "clips" / f"{clip}.mp4"))
+        cap = cv2.VideoCapture(str(root / "clips" / f"{clip}.mp4"))
         ok, frame = cap.read()
         cap.release()
         if not ok:
@@ -260,24 +272,31 @@ def main() -> None:
         help="only hits, rally ends and landings: no CVAT, no shuttle review (see above)",
     )
     parser.add_argument(
+        "--serves-only",
+        action="store_true",
+        help="a training match in train/: only each rally's serve and end (see above)",
+    )
+    parser.add_argument(
         "--format",
         choices=["singles", "doubles"],
         help="singles or doubles (--events-only)",
     )
     args = parser.parse_args()
+    args.events_only |= args.serves_only
+    args.root = TRAIN if args.serves_only else BENCH
     if args.events_only and not args.format:
-        parser.error("--events-only needs --format singles or doubles")
+        parser.error("--events-only and --serves-only need --format singles or doubles")
 
     doc = build(args)
     labels = ClipLabels.model_validate(doc)  # the same check bench.py will use
-    out = BENCH / "labels" / f"{args.clip}.json"
+    out = args.root / "labels" / f"{args.clip}.json"
     out.write_text(json.dumps(doc, indent=1) + "\n")
     shots = sum(len(r.hits) for r in labels.rallies)
     print(
         f"wrote {out}: {len(labels.rallies)} rallies, {shots} hits, "
         f"{sum(r.landing is not None for r in labels.rallies)} landings, "
         f"{len(labels.shuttle)} shuttle points, {len(labels.players)} players"
-        + (" (events only)" if args.events_only else "")
+        + (" (serves only)" if args.serves_only else " (events only)" if args.events_only else "")
     )
 
 

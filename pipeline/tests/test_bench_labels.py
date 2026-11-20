@@ -62,3 +62,32 @@ def test_events_only_rejects_what_it_says_was_not_labelled(mutate):
     mutate(data)
     with pytest.raises(ValidationError):
         labels.ClipLabels.model_validate(data)
+
+
+def serves_only() -> dict:
+    data = events_only()
+    data.update(parts=["serves"])
+    for r in data["rallies"]:
+        r["hits"] = r["hits"][:1]
+        r["landing"] = None
+    return data
+
+
+def test_a_serves_only_match_validates_with_one_hit_per_rally():
+    lab = labels.ClipLabels.model_validate(serves_only())
+    assert all(len(r.hits) == 1 for r in lab.rallies)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d["rallies"][0]["hits"].append({"frame": 10**6, "player_id": "p1"}),
+        lambda d: d.update(parts=["serves", "events"]),
+        lambda d: d.update(parts=[]),
+    ],
+)
+def test_serves_only_rejects_extra_hits_or_mixed_parts(mutate):
+    data = serves_only()
+    mutate(data)
+    with pytest.raises(ValidationError):
+        labels.ClipLabels.model_validate(data)

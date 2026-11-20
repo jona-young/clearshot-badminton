@@ -5,9 +5,10 @@ the draft is wrong. Draft points outside the court (neighbouring courts) start h
 still shown as a red x, so one click restores them if they were right.
 
     uv run --project pipeline python bench/shuttle_label.py 001
+    uv run --project pipeline python bench/shuttle_label.py m01 --train  # train/clips/m01.mp4
 
-Progress is saved to bench/labels/wip/<clip>.json (autosave every 30 s, Ctrl+S, and on quit),
-and reopening the clip carries on where you left off.
+Progress is saved to bench/labels/wip/<clip>.json, or train/labels/wip/ with --train
+(autosave every 30 s, Ctrl+S, and on quit), and reopening the clip carries on where you left off.
 
 Mouse
   left click          shuttle is here (then next frame)
@@ -41,6 +42,7 @@ import cv2
 import numpy as np
 
 BENCH = Path(__file__).resolve().parent
+TRAIN = BENCH.parent / "train"
 CACHE_BYTES = 1_500_000_000
 TRAIL = 8
 MAG_SRC = 64  # full-res pixels shown in the magnifier
@@ -156,14 +158,14 @@ class Work:
 
 
 class App:
-    def __init__(self, clip: str) -> None:
-        video = BENCH / "clips" / f"{clip}.mp4"
+    def __init__(self, clip: str, root: Path = BENCH) -> None:
+        video = root / "clips" / f"{clip}.mp4"
         self.frames = Frames(video)
         self.work = Work(
             clip,
             self.frames.n,
-            BENCH / "labels" / "wip" / f"{clip}.json",
-            BENCH / "outputs" / "prelabel" / clip / "frames.json",
+            root / "labels" / "wip" / f"{clip}.json",
+            root / "outputs" / "prelabel" / clip / "frames.json",
         )
         first = self.frames.get(0)
         self.h, self.w = first.shape[:2]
@@ -448,8 +450,13 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("clip", help="clip name, e.g. 001 for bench/clips/001.mp4")
+    parser.add_argument(
+        "--train", action="store_true", help="a training match in train/clips/, not a bench clip"
+    )
     args = parser.parse_args()
-    App(args.clip).root.mainloop()
+    root = TRAIN if args.train else BENCH
+    (root / "labels" / "wip").mkdir(parents=True, exist_ok=True)
+    App(args.clip, root).root.mainloop()
 
 
 if __name__ == "__main__":

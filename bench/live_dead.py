@@ -41,9 +41,13 @@ TRAIN = ROOT / "train"
 CUTOFFS = (0.3, 0.5, 0.7)
 
 
-def load_match(frames_json: Path, labels_json: Path):
+def load_match(frames_json: Path, labels_json: Path, drop: tuple[str, ...] = ()):
+    """Inputs, live (1) / dead (0) per step, step frames, labels. Columns named in `drop`
+    are set to 0, so the model can't use them."""
     doc = json.loads(frames_json.read_text())
     x, frames = features(doc)
+    for name in drop:
+        x[:, NAMES.index(name)] = 0.0
     labels = load(labels_json)
     y = live_steps(frames, [(r.hits[0].frame, r.end_frame) for r in labels.rallies])
     return x, y, frames, labels
@@ -153,10 +157,28 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument(
-        "--window-s",
+        "--before-s",
         type=float,
         default=0.2,
-        help="a hit is kept if the detector says live anywhere this close to it",
+        help="a hit is kept if the detector says live from this long before it ...",
+    )
+    ap.add_argument(
+        "--after-s",
+        type=float,
+        default=0.2,
+        help="... to this long after it (the detector turns live a little after a serve)",
+    )
+    ap.add_argument(
+        "--drop",
+        nargs="*",
+        default=[],
+        choices=NAMES,
+        help="inputs to hide from the model, e.g. dot_v (the dot's height in the picture)",
+    )
+    ap.add_argument(
+        "--load",
+        action="store_true",
+        help="test the saved model (--save path) instead of training a new one",
     )
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "live_dead.pt")
     args = ap.parse_args()
@@ -169,7 +191,7 @@ def main() -> None:
         if not fj.exists():
             print(f"  {lab.stem}: no phase0 output yet, skipped")
             continue
-        matches[lab.stem] = load_match(fj, lab)
+        matches[lab.stem] = load_match(fj, lab, tuple(args.drop))
     if args.cv:
         cross_check(matches, args, device)
         return
@@ -177,10 +199,14 @@ def main() -> None:
     val_set = {k: v for k, v in matches.items() if k in args.val}
     if not train_set:
         raise SystemExit("no training matches with phase0 output")
-    print(f"training on {', '.join(train_set)}  ({device})")
-    net = train(train_set, args, device)
-    if not args.val:
-        net.save(args.save, trained_on=list(train_set))
+    if args.load:
+        net = LiveDeadNet.load(args.save, device)
+        print(f"loaded {args.save}")
+    else:
+        print(f"training on {', '.join(train_set)}  ({device})")
+        net = train(train_set, args, device)
+    if not args.val and not args.load:
+        net.save(args.save, trained_on=list(train_set), dropped=list(args.drop))
         print(f"saved {args.save}")
 
     print("\nTime called right (cutoff 0.5)       live    dead")
@@ -197,7 +223,7 @@ def main() -> None:
     for lab in sorted((BENCH / "labels").glob("*.json")):
         fj = out_dir / lab.stem / "frames.json"
         if fj.exists():
-            x, y, frames, labels = load_match(fj, lab)
+            x, y, frames, labels = load_match(fj, lab, tuple(args.drop))
             p_steps = net.predict(x, device)
             n = labels.clip.frame_count
             p = np.interp(
@@ -212,18 +238,22 @@ def main() -> None:
             f"  {name:8}                           {pct(s['live_right'])}   {pct(s['dead_right'])}"
         )
 
-    print(f"\nHits, dropping those where the detector says dead (+-{args.window_s} s)")
+    print(
+        "\nHits, dropping those where the detector says dead "
+        f"(from {args.before_s} s before to {args.after_s} s after)"
+    )
     print("  cutoff   hits found   precision   fake hits between rallies")
     for cut in (None, *CUTOFFS):
         matched = predicted = labelled = between = 0
         for _name, fj, labels, p, _ in clips:
             pred = prediction(fj)
             if cut is not None:
-                w = round(args.window_s * labels.clip.fps)
+                a = round(args.before_s * labels.clip.fps)
+                b = round(args.after_s * labels.clip.fps)
                 keep = [
                     h
                     for h in pred.hits
-                    if p[max(0, h - w) : min(len(p), h + w + 1)].max() >= cut
+                    if p[max(0, h - a) : min(len(p), h + b + 1)].max() >= cut
                 ]
                 pred = replace(pred, hits=keep)
             s = score_hits(labels, pred)

@@ -8,7 +8,9 @@ relative to the court's outline.
 Columns (see NAMES):
   dot     seen (0/1); x, y relative to the court outline in the picture (0..1 inside it,
           y = 0 at the far back line, 1 at the near one); how far it moved since the last step
-  players up to 2 on each side of the net (on-court people only), ordered by x. Per slot:
+  players up to 2 on each side of the net, ordered by x. Only people whose feet are inside the
+          court lines (plus SIDE_MARGIN_M at the sides, END_MARGIN_M behind the back lines) count:
+          spectators often stand right next to a court. Per slot:
           present (0/1), feet x and y on the court (metres, scaled), feet speed over the last
           0.5 s (m/s, scaled; followed by tracker id), and how high the higher wrist is above
           its shoulder (in body heights; > 0 = an arm is raised)
@@ -25,6 +27,16 @@ from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M, CourtPlane
 STEP_HZ = 30.0
 SPEED_LOOKBACK_S = 0.5
 MAX_SPEED_MS = 6.0
+SIDE_MARGIN_M = 0.3  # spectators sit or stand along the side lines
+END_MARGIN_M = 1.0  # players step behind the back line for deep shots
+
+
+def _in_play_area(foot_m: list[float]) -> bool:
+    x, y = foot_m
+    return (
+        abs(x) <= COURT_WIDTH_M / 2 + SIDE_MARGIN_M and abs(y) <= COURT_LENGTH_M / 2 + END_MARGIN_M
+    )
+
 
 # COCO-17 keypoint indices (RTMPose body7 output)
 _SHOULDERS = (5, 6)
@@ -96,7 +108,9 @@ def _pose_slots(doc: dict) -> tuple[np.ndarray, np.ndarray]:
     slots = np.zeros((len(poses), 4, 5), np.float32)
     back_frames = SPEED_LOOKBACK_S * fps
     for i, p in enumerate(poses):
-        people = [q for q in p["people"] if q.get("on_court") and q.get("foot_m") is not None]
+        people = [
+            q for q in p["people"] if q.get("foot_m") is not None and _in_play_area(q["foot_m"])
+        ]
         j0 = int(np.argmin(np.abs(pf - (p["frame"] - back_frames))))
         dt = (p["frame"] - pf[j0]) / fps
         then = {
@@ -107,7 +121,8 @@ def _pose_slots(doc: dict) -> tuple[np.ndarray, np.ndarray]:
         for first, sign in [(0, -1), (2, 1)]:  # near side (y < 0), then far side
             side = [q for q in people if (q["foot_m"][1] < 0) == (sign < 0)]
             # more than 2 on one side: keep the 2 closest to the middle of that half
-            side = sorted(side, key=lambda q: abs(q["foot_m"][1] - sign * COURT_LENGTH_M / 4))
+            mid = (0.0, sign * COURT_LENGTH_M / 4)
+            side = sorted(side, key=lambda q: np.hypot(*np.subtract(q["foot_m"], mid)))
             for j, q in enumerate(sorted(side[:2], key=lambda q: q["foot_m"][0])):
                 speed = 0.0
                 if dt > 0 and q.get("id") in then:

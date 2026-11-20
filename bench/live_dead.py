@@ -2,6 +2,8 @@
 
     # train on every match in train/ (phase0 output in train/outputs/<match>/frames.json)
     uv run --project pipeline --extra cuda python bench/live_dead.py
+    # compare model sizes without touching the bench: each match held out in turn
+    uv run --project pipeline --extra cuda python bench/live_dead.py --cv --ch 16 --iters 1500
     # hold one match out to see how it does on a match it never saw
     uv run --project pipeline --extra cuda python bench/live_dead.py --val BR03
 
@@ -47,25 +49,26 @@ def load_match(frames_json: Path, labels_json: Path):
     return x, y, frames, labels
 
 
-def train(data: dict, iters: int, chunk_s: float, batch: int, seed: int, device: str):
+def train(data: dict, args, device: str) -> LiveDeadNet:
+    iters, seed = args.iters, args.seed
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     xs = [x for x, *_ in data.values()]
     ys = [y for _, y, *_ in data.values()]
     allx = np.concatenate(xs)
-    net = LiveDeadNet(len(NAMES)).to(device)
+    net = LiveDeadNet(len(NAMES), args.ch, args.dropout).to(device)
     net.mean.copy_(torch.from_numpy(allx.mean(0)))
     net.std.copy_(torch.from_numpy(allx.std(0) + 1e-3))
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-2)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, iters)
     loss_fn = torch.nn.BCEWithLogitsLoss()
-    n = round(chunk_s * STEP_HZ)
+    n = round(args.chunk_s * STEP_HZ)
     weights = np.array([len(x) for x in xs], float)
     weights /= weights.sum()  # longer matches give more chunks
     net.train()
     for it in range(1, iters + 1):
         bx, by = [], []
-        for m in rng.choice(len(xs), size=batch, p=weights):
+        for m in rng.choice(len(xs), size=args.batch, p=weights):
             s = rng.integers(0, len(xs[m]) - n)
             bx.append(xs[m][s : s + n])
             by.append(ys[m][s : s + n])
@@ -78,7 +81,7 @@ def train(data: dict, iters: int, chunk_s: float, batch: int, seed: int, device:
         loss.backward()
         opt.step()
         sched.step()
-        if it % 500 == 0 or it == iters:
+        if not args.quiet and (it % 500 == 0 or it == iters):
             print(f"  step {it}/{iters}  loss {loss.item():.3f}")
     return net
 
@@ -109,6 +112,27 @@ def pct(v) -> str:
     return "  –  " if v is None else f"{v:5.1%}"
 
 
+def cross_check(matches: dict, args, device: str) -> None:
+    """Each match held out once: how a model trained on the others does on it."""
+    print(f"width {args.ch}, dropout {args.dropout}, {args.iters} steps")
+    print("  held out   live    dead   (trained-on matches: live, dead)")
+    held, fit = [], []
+    for name, (x, y, *_) in matches.items():
+        rest = {k: v for k, v in matches.items() if k != name}
+        net = train(rest, args, device)
+        s = time_scores(net.predict(x, device), y)
+        t = [time_scores(net.predict(a, device), b) for a, b, *_ in rest.values()]
+        tl = np.mean([u["live_right"] for u in t])
+        td = np.mean([u["dead_right"] for u in t])
+        held.append((s["live_right"], s["dead_right"]))
+        fit.append((tl, td))
+        print(
+            f"  {name:8} {pct(s['live_right'])}   {pct(s['dead_right'])}   ({pct(tl)}, {pct(td)})"
+        )
+    h, f = np.mean(held, axis=0), np.mean(fit, axis=0)
+    print(f"  average  {pct(h[0])}   {pct(h[1])}   ({pct(f[0])}, {pct(f[1])})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -117,7 +141,14 @@ def main() -> None:
     ap.add_argument(
         "--outputs", default="caf665f", help="bench/outputs/<this>/ to test on"
     )
+    ap.add_argument(
+        "--cv",
+        action="store_true",
+        help="hold out each training match in turn and report on it; no bench, nothing saved",
+    )
     ap.add_argument("--iters", type=int, default=3000)
+    ap.add_argument("--ch", type=int, default=32, help="model width (channels)")
+    ap.add_argument("--dropout", type=float, default=0.2)
     ap.add_argument("--chunk-s", type=float, default=30.0)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--seed", type=int, default=0)
@@ -129,6 +160,7 @@ def main() -> None:
     )
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "live_dead.pt")
     args = ap.parse_args()
+    args.quiet = args.cv
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     matches = {}
@@ -138,12 +170,15 @@ def main() -> None:
             print(f"  {lab.stem}: no phase0 output yet, skipped")
             continue
         matches[lab.stem] = load_match(fj, lab)
+    if args.cv:
+        cross_check(matches, args, device)
+        return
     train_set = {k: v for k, v in matches.items() if k not in args.val}
     val_set = {k: v for k, v in matches.items() if k in args.val}
     if not train_set:
         raise SystemExit("no training matches with phase0 output")
     print(f"training on {', '.join(train_set)}  ({device})")
-    net = train(train_set, args.iters, args.chunk_s, args.batch, args.seed, device)
+    net = train(train_set, args, device)
     if not args.val:
         net.save(args.save, trained_on=list(train_set))
         print(f"saved {args.save}")

@@ -1,0 +1,333 @@
+{
+ "kind": "clearshot.bench.labels",
+ "version": 1,
+ "parts": [
+  "serves"
+ ],
+ "clip": {
+  "name": "BR03",
+  "gym": "gymA",
+  "format": "doubles",
+  "camera": "corner",
+  "tags": [],
+  "fps": 59.9401121156904,
+  "width": 1920,
+  "height": 1080,
+  "frame_count": 20658
+ },
+ "court": {
+  "corners_px": [
+   [
+    45.4,
+    813.6
+   ],
+   [
+    1492.5,
+    1086.3
+   ],
+   [
+    1766.4,
+    681.2
+   ],
+   [
+    1179.0,
+    640.8
+   ]
+  ]
+ },
+ "players": [
+  {
+   "id": "p1",
+   "team": "A"
+  },
+  {
+   "id": "p2",
+   "team": "A"
+  },
+  {
+   "id": "p3",
+   "team": "B"
+  },
+  {
+   "id": "p4",
+   "team": "B"
+  }
+ ],
+ "rallies": [
+  {
+   "hits": [
+    {
+     "frame": 696,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 1201,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 2273,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 2514,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 2917,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 3025,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 3560,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 3670,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 4142,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 4426,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 5109,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 6064,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 6784,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 6849,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 7329,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 7481,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 7897,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 7918,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 8349,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 8641,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 9023,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 9065,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 9613,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 9760,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 10138,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 10203,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 10518,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 10658,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 10981,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 11137,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 11632,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 11700,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 12231,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 12656,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 13287,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 13408,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 13924,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 14182,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 14600,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 14670,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 15072,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 15202,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 15664,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 15682,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 16076,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 16225,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 16651,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 16897,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 17303,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 17516,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 18209,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 18495,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 19249,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 19645,
+   "landing": null
+  }
+ ],
+ "shuttle": [],
+ "player_boxes": {
+  "stride": 5,
+  "tracks": []
+ }
+}

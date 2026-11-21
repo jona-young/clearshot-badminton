@@ -8,6 +8,7 @@ from clearshot.shot_finder import (
     Piece,
     Rally,
     _fit,
+    drop_dead_hits,
     drop_moving_starts,
     find_pieces,
     find_rallies,
@@ -129,6 +130,20 @@ def test_a_short_rally_that_starts_while_players_walk_is_dropped():
     kept = drop_moving_starts([pass_back, long_rally, serve], moved.get)
     assert kept == [long_rally, serve]  # a long rally is kept: its serve may have been missed
     assert drop_moving_starts([pass_back], lambda f: None) == [pass_back]  # unknown: kept
+
+
+def test_hits_in_dead_time_are_dropped():
+    live = np.zeros(3000)
+    live[1000:1300] = 0.9  # a rally from frame 1000 (16.7 s) to 1300
+    rally = Rally(shots=[piece(1000, 1040, True), piece(1040, 1080, True)])
+    late_serve = Rally(shots=[piece(970, 1000, True)])  # detector turns live 0.5 s after it
+    after_end = Rally(shots=[piece(1250, 1290, True), piece(1400, 1440, True)])
+    between = Rally(shots=[piece(2000, 2040, True), piece(2040, 2080, True)])
+    kept = drop_dead_hits([rally, late_serve, after_end, between], live, FPS)
+    assert kept[0] == rally
+    assert kept[1] == late_serve
+    assert [p.start for p in kept[2].shots] == [1250]  # the hit 1.7 s after the end is dropped
+    assert len(kept) == 3  # the rally with only dead hits is gone
 
 
 def flight_to_floor(start: int, v0: list[float], y0: float = -4.0, z0: float = 2.0) -> Piece:

@@ -75,6 +75,14 @@ between rallies 44 -> 18, fake rallies 29 -> 18, winners 31/7 -> 35/3 right/wron
 hits lost. The margin is thin (the closest fake rally moved 0.35 m) and both settings were
 picked on the same 8 clips.
 
+Hits in dead time: a live/dead detector (clearshot.live_dead), trained on whole matches
+labelled only with each rally's serve and end, gives every frame a chance that play is live.
+A shot is dropped when that chance stays under LIVE_CUTOFF from LIVE_BEFORE_S before its hit
+to LIVE_AFTER_S after it (the detector turns live ~0.5 s after a serve, once the shuttle
+flies); a rally left with no shots is dropped. Trained on 8 matches, never on the bench clips.
+On the bench: fake hits between rallies 18 -> 8, no real hits lost. The cutoff was picked on
+the same 8 clips (at 0.5 one serve is lost and 7 fake hits are left).
+
 Serves: a serve is hit below 1.15 m. The fitted contact comes out ~0.2 m high, so a shot
 whose fit starts at most SERVE_Z_M high "looks like a serve". On the bench (8 clips), 25 of
 28 found serves came after a pause of 1 s+ since the last rally shot; inside rallies the
@@ -140,6 +148,9 @@ START_BACK_S = 0.25  # how far before its first dot a shot's real hit may be
 OFF_DOT_PX = 15.0  # a dot this far off a flight is off it; further costs no more
 STILL_M = 0.3  # players moved at most this far in the 1 s before a real serve
 SHORT_RALLY_SHOTS = 3  # rallies this short are dropped if the players were moving before them
+LIVE_CUTOFF = 0.3  # a shot is kept if the live/dead detector says at least this ...
+LIVE_BEFORE_S = 0.2  # ... somewhere from this long before its hit ...
+LIVE_AFTER_S = 0.6  # ... to this long after it
 LANDING_TRACKED_S = 0.3  # a landing is trusted when the dots end at most this long before it
 HALF_LEN_M = COURT_LENGTH_M / 2
 
@@ -487,6 +498,22 @@ def drop_moving_starts(rallies: list[Rally], players_moved: PlayersMoved) -> lis
     return out
 
 
+def drop_dead_hits(rallies: list[Rally], live: np.ndarray, fps: float) -> list[Rally]:
+    """Drop shots hit while play is dead, by the live/dead detector's chance of live per
+    frame; drop rallies left with no shots."""
+    before, after = round(LIVE_BEFORE_S * fps), round(LIVE_AFTER_S * fps)
+    out = []
+    for rally in rallies:
+        kept = [
+            p
+            for p in rally.shots
+            if live[max(0, p.start - before) : p.start + after + 1].max(initial=0.0) >= LIVE_CUTOFF
+        ]
+        if kept:
+            out.append(Rally(shots=kept))
+    return out
+
+
 # ---- 4. winners --------------------------------------------------------------------------
 
 
@@ -529,7 +556,9 @@ def find_rallies(
     fps: float,
     hitter_at: HitterAt | None = None,
     players_moved: PlayersMoved | None = None,
+    live: np.ndarray | None = None,
 ) -> list[Rally]:
+    """live: the live/dead detector's chance of live play per frame, if available."""
     pieces = find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at)
     if hitter_at is not None:
         pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
@@ -538,4 +567,6 @@ def find_rallies(
     rallies = group_rallies(pieces, fps)
     if players_moved is not None:
         rallies = drop_moving_starts(rallies, players_moved)
+    if live is not None:
+        rallies = drop_dead_hits(rallies, live, fps)
     return rallies

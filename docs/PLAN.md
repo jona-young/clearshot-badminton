@@ -256,6 +256,7 @@ The biggest gaps aren't technical. They're customer validation, consent and priv
 - [ ] Processing time promise, for example results within 30 minutes of upload.
 - [ ] Large-upload handling: resumable uploads for 2–5 GB phone videos on gym Wi-Fi.
 - [ ] Doubles handling: when 4 players overlap, how player IDs stay stable.
+- [ ] Camera moved during the video: the court points are clicked once and assumed to hold for the whole video. If the camera is still being adjusted at the start (seen in a training match: set only ~30 s in) or gets bumped later, every position worked out from them is wrong for that stretch. Options: the user marks when the camera is set, or the code notices the picture shifting and skips or re-asks for court points.
 
 **Business operations**
 

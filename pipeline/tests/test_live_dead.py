@@ -4,6 +4,7 @@ import torch
 from clearshot.court import CORNER_NAMES, CORNERS_M
 from clearshot.live_dead.features import NAMES, STEP_HZ, features, live_steps, step_frames
 from clearshot.live_dead.model import LiveDeadNet
+from clearshot.live_dead.run import live_per_frame
 
 
 def _doc(fps: float, n: int, stride: int) -> dict:
@@ -71,3 +72,11 @@ def test_model_one_value_per_step(tmp_path):
     net.save(tmp_path / "m.pt")
     p = LiveDeadNet.load(tmp_path / "m.pt").predict(np.zeros((90, len(NAMES)), np.float32))
     assert p.shape == (90,) and ((0 <= p) & (p <= 1)).all()
+
+
+def test_live_per_frame_one_value_per_frame(tmp_path):
+    doc = _doc(60.0, 600, 5)
+    assert live_per_frame(doc, tmp_path / "missing.pt") is None  # no model: carry on without
+    LiveDeadNet(len(NAMES)).save(tmp_path / "m.pt")
+    p = live_per_frame(doc, tmp_path / "m.pt")
+    assert p.shape == (600,) and ((0 <= p) & (p <= 1)).all()

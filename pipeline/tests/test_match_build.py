@@ -11,6 +11,12 @@ from clearshot.schema import Match  # noqa: E402
 FPS = 60.0
 
 
+@pytest.fixture(autouse=True)
+def no_live_dead_model(tmp_path, monkeypatch):
+    """These made-up clips test the shot finder alone, whatever model files this machine has."""
+    monkeypatch.setenv("CLEARSHOT_WEIGHTS_DIR", str(tmp_path))
+
+
 def test_hitter_is_named_by_side_and_left_right():
     assert hitter_id("doubles", np.array([-1.0, -4.0, 1.0])) == "p1"  # near, left
     assert hitter_id("doubles", np.array([1.0, -4.0, 1.0])) == "p2"  # near, right

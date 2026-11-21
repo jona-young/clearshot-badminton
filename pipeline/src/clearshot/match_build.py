@@ -8,7 +8,8 @@ Crude first version (docs/PLAN.md step 9d). In order:
                  shot, the closest player on the other side      (shot_finder.py)
   3. shots       flights that cross the net are rally shots, each with its 3D fit
   4. rallies     rally shots close in time are one rally; the flight right after its last
-                 rally shot is its final shot (into the net or onto the floor)
+                 rally shot is its final shot (into the net or onto the floor); shots the
+                 live/dead detector puts in dead time are dropped    (live_dead/)
   5. results     speed, peak height and, for the last shot, the landing, read off the fit;
                  the rally winner from that landing, or else from who serves next
   6. players     who hit: the side of the net and left/right of the shot's start point
@@ -27,6 +28,7 @@ import numpy as np
 
 import clearshot
 from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M, CourtPlane
+from clearshot.live_dead.run import MODEL_INFO, live_per_frame
 from clearshot.phase0.shuttle_clean import from_block
 from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
@@ -168,6 +170,7 @@ def build_match(
     cam, reproj = calibrate_court(court, width, height)
 
     # 2-4. shots and rallies, found by growing 3D flights
+    live = live_per_frame(doc)
     rallies_out = []
     rallies = find_rallies(
         cam,
@@ -177,6 +180,7 @@ def build_match(
         fps,
         hitter_at=hitter_lookup(doc["poses"]),
         players_moved=players_moved_lookup(doc["poses"], fps),
+        live=live,
     )
     winners = rally_winners(rallies, fps, HALF_W[fmt])
     for rally, winner in zip(rallies, winners, strict=True):
@@ -273,7 +277,11 @@ def build_match(
             }
             for f in np.flatnonzero(vis)
         ],  # fmt: skip
-        "pipeline": {"version": clearshot.__version__, "git_commit": git_commit, "models": MODELS},
+        "pipeline": {
+            "version": clearshot.__version__,
+            "git_commit": git_commit,
+            "models": MODELS + ([MODEL_INFO] if live is not None else []),
+        },
     }
     Match.model_validate(match)  # fail here, not in the viewer
     return match

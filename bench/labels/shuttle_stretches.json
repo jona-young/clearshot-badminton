@@ -1,0 +1,986 @@
+[
+ {
+  "match": "002",
+  "start": 187,
+  "end": 211,
+  "time": "0:03.1",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 837,
+  "end": 861,
+  "time": "0:14.0",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 922,
+  "end": 969,
+  "time": "0:15.4",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side",
+   "other: shot, dropped by the 'short rally + players moving' rule"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 976,
+  "end": 1000,
+  "time": "0:16.3",
+  "why": [
+   "other: shot, dropped by the 'short rally + players moving' rule"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 1859,
+  "end": 1883,
+  "time": "0:31.0",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 1985,
+  "end": 2009,
+  "time": "0:33.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 2079,
+  "end": 2103,
+  "time": "0:34.7",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 2119,
+  "end": 2143,
+  "time": "0:35.4",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 2847,
+  "end": 2871,
+  "time": "0:47.5",
+  "why": [
+   "serve: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 2882,
+  "end": 2906,
+  "time": "0:48.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 3149,
+  "end": 3173,
+  "time": "0:52.5",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 3204,
+  "end": 3228,
+  "time": "0:53.5",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 4544,
+  "end": 4568,
+  "time": "1:15.8",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5095,
+  "end": 5119,
+  "time": "1:25.0",
+  "why": [
+   "serve: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5131,
+  "end": 5155,
+  "time": "1:25.6",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5163,
+  "end": 5187,
+  "time": "1:26.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5192,
+  "end": 5216,
+  "time": "1:26.6",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5241,
+  "end": 5265,
+  "time": "1:27.4",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5319,
+  "end": 5343,
+  "time": "1:28.7",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5906,
+  "end": 5930,
+  "time": "1:38.5",
+  "why": [
+   "serve: flight found but misplaced, right hitter side",
+   "serve: no dots (shuttle seen <50% of next 0.3 s)"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 5938,
+  "end": 5962,
+  "time": "1:39.1",
+  "why": [
+   "other: no dots (shuttle seen <50% of next 0.3 s)"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 6295,
+  "end": 6319,
+  "time": "1:45.0",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 6374,
+  "end": 6398,
+  "time": "1:46.3",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "002",
+  "start": 6429,
+  "end": 6453,
+  "time": "1:47.3",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 301,
+  "end": 325,
+  "time": "0:05.0",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 509,
+  "end": 533,
+  "time": "0:08.5",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 618,
+  "end": 642,
+  "time": "0:10.3",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 672,
+  "end": 696,
+  "time": "0:11.2",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 713,
+  "end": 737,
+  "time": "0:11.9",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 1229,
+  "end": 1253,
+  "time": "0:20.5",
+  "why": [
+   "serve: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 1256,
+  "end": 1280,
+  "time": "0:21.0",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 2162,
+  "end": 2186,
+  "time": "0:36.1",
+  "why": [
+   "serve: dots, but no flight fits them",
+   "serve: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 2267,
+  "end": 2291,
+  "time": "0:37.9",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 2323,
+  "end": 2347,
+  "time": "0:38.8",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 2510,
+  "end": 2534,
+  "time": "0:41.9",
+  "why": [
+   "other: dots, but one flight runs straight through the hit",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 2835,
+  "end": 2880,
+  "time": "0:47.3",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 3889,
+  "end": 3913,
+  "time": "1:04.9",
+  "why": [
+   "serve: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 4270,
+  "end": 4294,
+  "time": "1:11.3",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 4297,
+  "end": 4321,
+  "time": "1:11.8",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "003",
+  "start": 4349,
+  "end": 4373,
+  "time": "1:12.6",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 570,
+  "end": 585,
+  "time": "0:19.0",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 612,
+  "end": 627,
+  "time": "0:20.4",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 636,
+  "end": 651,
+  "time": "0:21.2",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 675,
+  "end": 690,
+  "time": "0:22.5",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 692,
+  "end": 707,
+  "time": "0:23.1",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 1013,
+  "end": 1057,
+  "time": "0:33.8",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: no dots (shuttle seen <50% of next 0.3 s)",
+   "other: shot, dropped by the 'short rally + players moving' rule",
+   "serve: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 1063,
+  "end": 1078,
+  "time": "0:35.4",
+  "why": [
+   "other: shot, dropped by the 'short rally + players moving' rule"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 1099,
+  "end": 1114,
+  "time": "0:36.6",
+  "why": [
+   "other: shot, dropped by the 'short rally + players moving' rule"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 2476,
+  "end": 2491,
+  "time": "1:22.5",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 3329,
+  "end": 3344,
+  "time": "1:51.0",
+  "why": [
+   "serve: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "004",
+  "start": 3353,
+  "end": 3368,
+  "time": "1:51.8",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 144,
+  "end": 168,
+  "time": "0:02.4",
+  "why": [
+   "serve: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 196,
+  "end": 220,
+  "time": "0:03.3",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 349,
+  "end": 373,
+  "time": "0:05.8",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 392,
+  "end": 416,
+  "time": "0:06.5",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 1522,
+  "end": 1546,
+  "time": "0:25.4",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 2347,
+  "end": 2371,
+  "time": "0:39.1",
+  "why": [
+   "serve: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 2376,
+  "end": 2400,
+  "time": "0:39.6",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 3214,
+  "end": 3261,
+  "time": "0:53.6",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 3887,
+  "end": 3911,
+  "time": "1:04.8",
+  "why": [
+   "serve: no dots (shuttle seen <50% of next 0.3 s)"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 3923,
+  "end": 3947,
+  "time": "1:05.4",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 3994,
+  "end": 4040,
+  "time": "1:06.6",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 4155,
+  "end": 4179,
+  "time": "1:09.2",
+  "why": [
+   "other: no dots (shuttle seen <50% of next 0.3 s)"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 4213,
+  "end": 4237,
+  "time": "1:10.2",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 5133,
+  "end": 5157,
+  "time": "1:25.5",
+  "why": [
+   "serve: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 5166,
+  "end": 5190,
+  "time": "1:26.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "006",
+  "start": 5268,
+  "end": 5292,
+  "time": "1:27.8",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 170,
+  "end": 194,
+  "time": "0:02.8",
+  "why": [
+   "serve: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 303,
+  "end": 327,
+  "time": "0:05.1",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 478,
+  "end": 502,
+  "time": "0:08.0",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 546,
+  "end": 570,
+  "time": "0:09.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 861,
+  "end": 885,
+  "time": "0:14.4",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 1588,
+  "end": 1612,
+  "time": "0:26.5",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 2090,
+  "end": 2114,
+  "time": "0:34.9",
+  "why": [
+   "serve: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 2164,
+  "end": 2188,
+  "time": "0:36.1",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 2229,
+  "end": 2277,
+  "time": "0:37.2",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 2374,
+  "end": 2398,
+  "time": "0:39.6",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 2492,
+  "end": 2516,
+  "time": "0:41.6",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 3460,
+  "end": 3484,
+  "time": "0:57.7",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 3516,
+  "end": 3540,
+  "time": "0:58.7",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 3616,
+  "end": 3640,
+  "time": "1:00.3",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 3645,
+  "end": 3669,
+  "time": "1:00.8",
+  "why": [
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 3720,
+  "end": 3744,
+  "time": "1:02.1",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 4923,
+  "end": 4947,
+  "time": "1:22.1",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "007",
+  "start": 4971,
+  "end": 4995,
+  "time": "1:22.9",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 50,
+  "end": 65,
+  "time": "0:01.7",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 82,
+  "end": 110,
+  "time": "0:02.7",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 129,
+  "end": 144,
+  "time": "0:04.3",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 480,
+  "end": 495,
+  "time": "0:16.0",
+  "why": [
+   "serve: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 832,
+  "end": 847,
+  "time": "0:27.7",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 1111,
+  "end": 1126,
+  "time": "0:37.0",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 1150,
+  "end": 1175,
+  "time": "0:38.3",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: shot, but too few shots around it to make a rally"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 1689,
+  "end": 1704,
+  "time": "0:56.3",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 2029,
+  "end": 2044,
+  "time": "1:07.6",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 2340,
+  "end": 2355,
+  "time": "1:18.0",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 2441,
+  "end": 2467,
+  "time": "1:21.4",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "008",
+  "start": 2495,
+  "end": 2510,
+  "time": "1:23.2",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 401,
+  "end": 425,
+  "time": "0:06.7",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 938,
+  "end": 962,
+  "time": "0:15.7",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 1012,
+  "end": 1036,
+  "time": "0:16.9",
+  "why": [
+   "other: dots, but no flight fits them"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2043,
+  "end": 2067,
+  "time": "0:34.1",
+  "why": [
+   "serve: dots, but no flight fits them",
+   "serve: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2074,
+  "end": 2098,
+  "time": "0:34.6",
+  "why": [
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2161,
+  "end": 2185,
+  "time": "0:36.1",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2253,
+  "end": 2277,
+  "time": "0:37.6",
+  "why": [
+   "other: dots, but one flight runs straight through the hit"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2706,
+  "end": 2730,
+  "time": "0:45.2",
+  "why": [
+   "other: flight found but misplaced, right hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 2994,
+  "end": 3018,
+  "time": "0:50.0",
+  "why": [
+   "other: dots, but no flight fits them",
+   "other: flight found but misplaced, WRONG hitter side"
+  ]
+ },
+ {
+  "match": "009",
+  "start": 4222,
+  "end": 4246,
+  "time": "1:10.5",
+  "why": [
+   "other: no dots (shuttle seen <50% of next 0.3 s)"
+  ]
+ }
+]

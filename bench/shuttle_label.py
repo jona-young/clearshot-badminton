@@ -6,6 +6,11 @@ still shown as a red x, so one click restores them if they were right.
 
     uv run --project pipeline python bench/shuttle_label.py 001
     uv run --project pipeline python bench/shuttle_label.py m01 --train  # train/clips/m01.mp4
+    uv run --project pipeline python bench/shuttle_label.py BR01 --train --stretches
+
+--stretches labels the shuttle only in the stretches listed for that match in
+train/labels/shuttle_stretches.json (shown in blue on the timeline; g jumps to the next one).
+Its progress goes to labels/wip/shuttle/<clip>.json, apart from the serve labels.
 
 Progress is saved to bench/labels/wip/<clip>.json, or train/labels/wip/ with --train
 (autosave every 30 s, Ctrl+S, and on quit), and reopening the clip carries on where you left off.
@@ -21,7 +26,8 @@ Keys
   p                   play / pause: accepts each frame as it goes; any click pauses
   [ / ]               play slower / faster
   left / right        previous / next frame without changing anything (shift: 10 frames)
-  n                   next frame you haven't reviewed
+  n                   next frame you haven't reviewed (with --stretches: inside a stretch)
+  g                   start of the next stretch (with --stretches)
   j                   next suspicious frame (big jump from the previous point, or a red x)
   1 2 3 4             hit by p1..p4 on this frame (press again to remove)
   e                   rally end on this frame (press again to remove)
@@ -157,14 +163,26 @@ class Work:
         self.dirty = False
 
 
+def load_stretches(root: Path, clip: str) -> list[tuple[int, int]]:
+    """(first, last) frame of each stretch listed for this clip, in frame order."""
+    path = root / "labels" / "shuttle_stretches.json"
+    rows = json.loads(path.read_text())
+    out = sorted((r["start"], r["end"]) for r in rows if r["match"] == clip)
+    if not out:
+        raise SystemExit(f"no stretches for {clip} in {path}")
+    return out
+
+
 class App:
-    def __init__(self, clip: str, root: Path = BENCH) -> None:
+    def __init__(self, clip: str, root: Path = BENCH, stretches: bool = False) -> None:
         video = root / "clips" / f"{clip}.mp4"
         self.frames = Frames(video)
+        self.stretches = load_stretches(root, clip) if stretches else None
+        wip = root / "labels" / "wip" / ("shuttle" if stretches else "") / f"{clip}.json"
         self.work = Work(
             clip,
             self.frames.n,
-            root / "labels" / "wip" / f"{clip}.json",
+            wip,
             root / "outputs" / "prelabel" / clip / "frames.json",
         )
         first = self.frames.get(0)
@@ -183,7 +201,7 @@ class App:
         self.status = tk.Label(self.root, font=("TkFixedFont", 11), anchor="w", justify="left")
         self.status.pack(fill="x")
 
-        self.i = next((k for k, r in enumerate(self.work.reviewed) if not r), 0)
+        self.i = next((k for k, r in enumerate(self.work.reviewed) if not r and self.wanted(k)), 0)
         self.playing = False
         self.play_fps = 15
         self.mouse = (self.dw // 2, self.dh // 2)
@@ -201,7 +219,11 @@ class App:
         r.bind("<Left>", lambda e: self.go(self.i - 1))
         r.bind("<Shift-Right>", lambda e: self.go(self.i + 10))
         r.bind("<Shift-Left>", lambda e: self.go(self.i - 10))
-        r.bind("n", lambda e: self.go(self.find(lambda k: not self.work.reviewed[k])))
+        r.bind(
+            "n",
+            lambda e: self.go(self.find(lambda k: not self.work.reviewed[k] and self.wanted(k))),
+        )
+        r.bind("g", lambda e: self.next_stretch())
         r.bind("j", lambda e: self.go(self.find(self.suspicious)))
         r.bind("p", self.toggle_play)
         r.bind("[", lambda e: self.speed(-1))
@@ -215,6 +237,21 @@ class App:
         self.render()
 
     # ---- navigation and edits ------------------------------------------------------------
+
+    def wanted(self, k: int) -> bool:
+        """Inside a stretch (or anywhere, without --stretches)."""
+        return self.stretches is None or any(a <= k <= b for a, b in self.stretches)
+
+    def stretch_at(self, k: int) -> int | None:
+        if self.stretches is None:
+            return None
+        return next((j for j, (a, b) in enumerate(self.stretches) if a <= k <= b), None)
+
+    def next_stretch(self) -> None:
+        if self.stretches is None:
+            return
+        starts = [a for a, _ in self.stretches]
+        self.go(next((a for a in starts if a > self.i), starts[0]))
 
     def find(self, pred) -> int:
         for k in range(self.i + 1, self.frames.n):
@@ -375,6 +412,8 @@ class App:
         np.maximum.at(state, cols, np.where(rev, 1, 0))
         bar[:12][:, state > 0] = (60, 160, 60)
         bar[:12][:, state == 0] = (70, 70, 70)
+        for a, b in self.stretches or []:
+            bar[12:, cols[a] : cols[b] + 1] = (255, 140, 0)
         for f in w.hits:
             bar[:, cols[f]] = (255, 255, 255)
         for f in w.ends:
@@ -434,6 +473,15 @@ class App:
         if i in w.landings:
             ev.append("LANDING")
         done = sum(w.reviewed)
+        if self.stretches is not None:
+            j = self.stretch_at(i)
+            if j is None:
+                ev.insert(0, "outside stretches (g = next)")
+            else:
+                a, b = self.stretches[j]
+                ev.insert(
+                    0, f"STRETCH {j + 1} of {len(self.stretches)}, frame {i - a + 1} of {b - a + 1}"
+                )
         t = i / self.frames.fps
         play = f"PLAYING {self.play_fps} fps" if self.playing else f"paused ({self.play_fps} fps)"
         self.status.config(
@@ -453,10 +501,15 @@ def main() -> None:
     parser.add_argument(
         "--train", action="store_true", help="a training match in train/clips/, not a bench clip"
     )
+    parser.add_argument(
+        "--stretches",
+        action="store_true",
+        help="label the shuttle only in this clip's stretches (labels/shuttle_stretches.json)",
+    )
     args = parser.parse_args()
     root = TRAIN if args.train else BENCH
     (root / "labels" / "wip").mkdir(parents=True, exist_ok=True)
-    App(args.clip, root).root.mainloop()
+    App(args.clip, root, args.stretches).root.mainloop()
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ import clearshot
 from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M, CourtPlane
 from clearshot.live_dead.run import MODEL_INFO, live_per_frame
 from clearshot.phase0.shuttle_clean import from_block
+from clearshot.phase0.shuttle_pick import MODEL_INFO as PICKER_INFO
 from clearshot.physics.calibrate import calibrate_court
 from clearshot.physics.fit import fly
 from clearshot.physics.flight import NET_HEIGHT_POSTS_M
@@ -241,6 +242,7 @@ def build_match(
 
     # 7. output
     conf = np.nan_to_num(track.conf, nan=0.3)
+    picked = "shuttle picker" in doc.get("models", {}).get("shuttle", "")
     match = {
         "schema_version": "0.1.0",
         "match_id": match_id,
@@ -280,7 +282,9 @@ def build_match(
         "pipeline": {
             "version": clearshot.__version__,
             "git_commit": git_commit,
-            "models": MODELS + ([MODEL_INFO] if live is not None else []),
+            "models": MODELS
+            + ([PICKER_INFO] if picked else [])
+            + ([MODEL_INFO] if live is not None else []),
         },
     }
     Match.model_validate(match)  # fail here, not in the viewer

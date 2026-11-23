@@ -149,6 +149,7 @@ def run(
     from clearshot.phase0.shuttle_chain import chain_track
     from clearshot.phase0.shuttle_clean import clean as clean_shuttle
     from clearshot.phase0.shuttle_clean import to_block
+    from clearshot.phase0.shuttle_pick import Scene, load_picker, pick_track
 
     if device == "cuda" and not torch.cuda.is_available():
         print("CUDA not available, using CPU (slow)", file=sys.stderr)
@@ -253,10 +254,18 @@ def run(
         n = seen
         sx, sy, sconf, ssrc = sx[:n], sy[:n], sconf[:n], ssrc[:n]
 
-    # The shuttle is the best chain through every frame's candidate spots (shuttle_chain.py),
-    # not upstream TrackNet's pick of the biggest spot per frame (sx, sy: no longer used).
+    # The shuttle is the learned picker's choice among every frame's candidate spots
+    # (shuttle_pick.py); without its weights, the best chain through them (shuttle_chain.py).
+    # Not upstream TrackNet's pick of the biggest spot per frame (sx, sy: no longer used).
     corners = court.corners_px if court is not None else None
-    raw = chain_track(candidates[:n], info.width, info.fps, corners)
+    picker = load_picker()
+    if picker is not None:
+        scene = Scene(info.width, info.height, info.fps, corners, poses, info.start)
+        raw = pick_track(candidates[:n], scene, picker)
+        shuttle_model = "TrackNetV3 (stock) + shuttle picker + InpaintNet + shuttle_clean"
+    else:
+        raw = chain_track(candidates[:n], info.width, info.fps, corners)
+        shuttle_model = "TrackNetV3 (stock) + chain + InpaintNet + shuttle_clean"
     t0 = time.perf_counter()
     inpainted = tracker.inpaint(raw, info.width, info.height)
     timer.add("inpaint", t0)
@@ -278,7 +287,7 @@ def run(
             "end_frame": info.start + n,
         },
         "models": {
-            "shuttle": "TrackNetV3 (stock) + InpaintNet + shuttle_clean",
+            "shuttle": shuttle_model,
             "detector": "YOLOX-m HumanArt (OpenMMLab ONNX)",
             "pose": "RTMPose-m body7 256x192 (OpenMMLab ONNX)",
             "tracker": "greedy IoU (phase 0 only)",

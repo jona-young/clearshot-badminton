@@ -13,6 +13,7 @@ from clearshot.shot_finder import (
     find_pieces,
     find_rallies,
     group_rallies,
+    join_cut_pieces,
     move_starts_back,
     rally_winners,
     refit_serves,
@@ -237,3 +238,28 @@ def test_a_misplaced_serve_before_a_rally_is_refit_from_across_the_net():
     out = refit_serves(pieces, CAM, x, y, vis, FPS, hitter_at)
     assert out[0].rally_shot
     assert ("near" if out[0].fit.p0[1] < 0 else "far") == server
+
+
+def test_a_shot_cut_in_two_right_after_the_hit_is_joined_again():
+    m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)
+    x, y, vis = track(m)
+    pieces = find_pieces(CAM, x, y, vis, FPS)
+    k = next(i for i, p in enumerate(pieces) if p.rally_shot and p.end - p.start > 30)
+    shot = pieces[k]
+    frames = np.flatnonzero(vis)
+    px = np.c_[x[frames], y[frames]]
+    lo, hi = np.searchsorted(frames, shot.start), np.searchsorted(frames, shot.end, "right")
+    cut = int(frames[lo + 9])
+    # the first piece comes out too short to cross the net; the rest is its own piece
+    drop = FitResult(p0=shot.fit.p0.copy(), v0=np.array([0.0, 0.0, -1.0]), k=DEFAULT_K,
+                     rmse_px=1.0, n_points=10)  # fmt: skip
+    rest = _fit(CAM, frames[lo + 9 : hi], px[lo + 9 : hi], FPS)
+    cut_up = (
+        pieces[:k] + [Piece(shot.start, cut, drop), Piece(cut, shot.end, rest)] + pieces[k + 1 :]
+    )
+    assert not cut_up[k].rally_shot
+
+    out = join_cut_pieces(cut_up, CAM, x, y, vis, FPS, lambda f, px, side: None)
+    assert len(out) == len(pieces)
+    assert (out[k].start, out[k].end) == (shot.start, shot.end) and out[k].rally_shot
+    assert [p.start for p in out] == [p.start for p in pieces]  # real hits are never joined over

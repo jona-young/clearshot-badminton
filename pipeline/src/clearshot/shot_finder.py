@@ -53,6 +53,15 @@ two together are closest to the dots (an off dot counts as OFF_DOT_PX at most). 
 the new start; kept if it is still a rally shot. On the bench: hits found 71.4% -> 73.0%,
 precision 82.8% -> 84.9%, about 30-50 s more per clip.
 
+Shots cut in two: growing stops at the first dot the flight can't explain, which is usually
+the next hit but sometimes isn't. When that happens early, one shot becomes a short piece
+(e.g. the first 0.13 s of a 0.68 s shot) and the rest; the short piece is too short to cross
+the net, so the hit is lost. So right after the pieces are grown, a piece that is not a
+rally shot and is followed straight away by another piece is fit again together with it as
+one flight (join_cut_pieces), the start pulled to the hitter as in growing and the end to the
+other side. Kept only if the joined flight is a rally shot. On the bench (picker dots): hits
+found 73.5% -> 77.6%, precision 84.7% -> 85.4%, fake hits unchanged.
+
 Serves whose flight is misplaced: the piece just before a rally's first shot, ending where
 that shot starts, may be the serve. The first shot is then the receiver's return, so the
 server is across the net from it. refit_serves fits that piece again with its start pulled
@@ -415,6 +424,50 @@ def move_starts_back(
     return out
 
 
+def join_cut_pieces(
+    pieces: list[Piece],
+    cam: Camera,
+    x: np.ndarray,
+    y: np.ndarray,
+    vis: np.ndarray,
+    fps: float,
+    hitter_at: HitterAt,
+) -> list[Piece]:
+    """A piece that is not a rally shot, followed straight away by another piece: fit both
+    pieces' dots as one flight (see the top). Kept only if that flight is a rally shot."""
+    frames = np.flatnonzero(vis)
+    px_all = np.c_[x[frames], y[frames]]
+    out: list[Piece] = []
+    k = 0
+    while k < len(pieces):
+        a = pieces[k]
+        b = pieces[k + 1] if k + 1 < len(pieces) else None
+        if a.rally_shot or b is None or b.start != a.end or b.end - a.start > MAX_FLIGHT_S * fps:
+            out.append(a)
+            k += 1
+            continue
+        lo = int(np.searchsorted(frames, a.start))
+        hi = int(np.searchsorted(frames, b.end, "right"))
+        prev = out[-1] if out else None
+        side = None
+        if prev is not None and prev.rally_shot and a.start - prev.end <= ALTERNATE_GAP_S * fps:
+            side = other_side(side_of(prev.fit.p0[1]))
+        xy = hitter_at(a.start, px_all[lo], side)
+        if xy is None and side is not None:
+            xy = hitter_at(a.start, px_all[lo], None)
+        end_xy = (
+            None if xy is None else hitter_at(b.end, px_all[hi - 1], other_side(side_of(xy[1])))
+        )
+        fit = _fit(cam, frames[lo:hi], px_all[lo:hi], fps, start_xy=xy, end_xy=end_xy)
+        if fit is not None and Piece(a.start, b.end, fit).rally_shot:
+            out.append(Piece(a.start, b.end, fit))
+            k += 2
+        else:
+            out.append(a)
+            k += 1
+    return out
+
+
 def refit_serves(
     pieces: list[Piece],
     cam: Camera,
@@ -561,6 +614,7 @@ def find_rallies(
     """live: the live/dead detector's chance of live play per frame, if available."""
     pieces = find_pieces(cam, x, y, vis, fps, hitter_at=hitter_at)
     if hitter_at is not None:
+        pieces = join_cut_pieces(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = refit_inside_rallies(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = move_starts_back(pieces, cam, x, y, vis, fps, hitter_at)
         pieces = refit_serves(pieces, cam, x, y, vis, fps, hitter_at)

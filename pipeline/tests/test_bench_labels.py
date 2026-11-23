@@ -91,3 +91,31 @@ def test_serves_only_rejects_extra_hits_or_mixed_parts(mutate):
     mutate(data)
     with pytest.raises(ValidationError):
         labels.ClipLabels.model_validate(data)
+
+
+def hits_only() -> dict:
+    data = events_only()
+    data.update(parts=["hits"])
+    for r in data["rallies"]:
+        r["landing"] = None
+    return data
+
+
+def test_a_hits_only_match_validates_with_every_hit():
+    lab = labels.ClipLabels.model_validate(hits_only())
+    assert sum(len(r.hits) for r in lab.rallies) > len(lab.rallies)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d.update(parts=["hits", "events"]),
+        lambda d: d.update(parts=["hits", "serves"]),
+        lambda d: d["rallies"][0].update(landing={"frame": 10**6, "p_px": [1, 1]}),
+    ],
+)
+def test_hits_only_rejects_landings_or_mixed_parts(mutate):
+    data = hits_only()
+    mutate(data)
+    with pytest.raises(ValidationError):
+        labels.ClipLabels.model_validate(data)

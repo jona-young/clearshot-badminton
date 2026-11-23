@@ -262,4 +262,4 @@ def test_a_shot_cut_in_two_right_after_the_hit_is_joined_again():
     out = join_cut_pieces(cut_up, CAM, x, y, vis, FPS, lambda f, px, side: None)
     assert len(out) == len(pieces)
     assert (out[k].start, out[k].end) == (shot.start, shot.end) and out[k].rally_shot
-    assert [p.start for p in out] == [p.start for p in pieces]  # rally shots are never joined
+    assert [p.start for p in out] == [p.start for p in pieces]  # real hits are never joined over

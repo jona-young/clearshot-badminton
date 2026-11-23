@@ -54,13 +54,16 @@ the new start; kept if it is still a rally shot. On the bench: hits found 71.4% 
 precision 82.8% -> 84.9%, about 30-50 s more per clip.
 
 Shots cut in two: growing stops at the first dot the flight can't explain, which is usually
-the next hit but sometimes isn't. When that happens early, one shot becomes a short piece
-(e.g. the first 0.13 s of a 0.68 s shot) and the rest; the short piece is too short to cross
-the net, so the hit is lost. So right after the pieces are grown, a piece that is not a
-rally shot and is followed straight away by another piece is fit again together with it as
-one flight (join_cut_pieces), the start pulled to the hitter as in growing and the end to the
-other side. Kept only if the joined flight is a rally shot. On the bench (picker dots): hits
-found 73.5% -> 77.6%, precision 84.7% -> 85.4%, fake hits unchanged.
+the next hit but sometimes isn't. Then one flight becomes two pieces with no hit between
+them. If the cut is early (e.g. the first 0.13 s of a 0.68 s shot), the first piece is too
+short to cross the net and the hit is lost. If it is later, the second piece is a loose
+fragment of a flight. So right after the pieces are grown, each piece followed straight away
+by another is fit again together with it as one flight (join_cut_pieces): the start pulled
+to the hitter (the side of the first piece when it is a rally shot, else as in growing), the
+end to the other side. Kept only if the joined flight is a rally shot; the joined piece may
+then be joined with the next one too. Two real shots rarely fit one flight, as the shuttle
+changes direction at a hit. On the bench (picker dots): hits found 73.5% -> 78.6%,
+precision 84.7% -> 87.4%.
 
 Serves whose flight is misplaced: the piece just before a rally's first shot, ending where
 that shot starts, may be the serve. The first shot is then the receiver's return, so the
@@ -433,25 +436,28 @@ def join_cut_pieces(
     fps: float,
     hitter_at: HitterAt,
 ) -> list[Piece]:
-    """A piece that is not a rally shot, followed straight away by another piece: fit both
-    pieces' dots as one flight (see the top). Kept only if that flight is a rally shot."""
+    """A piece followed straight away by another piece: fit both pieces' dots as one flight
+    (see the top). Kept only if that flight is a rally shot; the joined piece may then be
+    joined with the one after it too."""
     frames = np.flatnonzero(vis)
     px_all = np.c_[x[frames], y[frames]]
-    out: list[Piece] = []
+    work = list(pieces)
     k = 0
-    while k < len(pieces):
-        a = pieces[k]
-        b = pieces[k + 1] if k + 1 < len(pieces) else None
-        if a.rally_shot or b is None or b.start != a.end or b.end - a.start > MAX_FLIGHT_S * fps:
-            out.append(a)
+    while k < len(work):
+        a = work[k]
+        b = work[k + 1] if k + 1 < len(work) else None
+        if b is None or b.start != a.end or b.end - a.start > MAX_FLIGHT_S * fps:
             k += 1
             continue
         lo = int(np.searchsorted(frames, a.start))
         hi = int(np.searchsorted(frames, b.end, "right"))
-        prev = out[-1] if out else None
-        side = None
-        if prev is not None and prev.rally_shot and a.start - prev.end <= ALTERNATE_GAP_S * fps:
+        prev = work[k - 1] if k else None
+        if a.rally_shot:  # its hitter's side is already known
+            side = side_of(a.fit.p0[1])
+        elif prev is not None and prev.rally_shot and a.start - prev.end <= ALTERNATE_GAP_S * fps:
             side = other_side(side_of(prev.fit.p0[1]))
+        else:
+            side = None
         xy = hitter_at(a.start, px_all[lo], side)
         if xy is None and side is not None:
             xy = hitter_at(a.start, px_all[lo], None)
@@ -460,12 +466,10 @@ def join_cut_pieces(
         )
         fit = _fit(cam, frames[lo:hi], px_all[lo:hi], fps, start_xy=xy, end_xy=end_xy)
         if fit is not None and Piece(a.start, b.end, fit).rally_shot:
-            out.append(Piece(a.start, b.end, fit))
-            k += 2
+            work[k : k + 2] = [Piece(a.start, b.end, fit)]  # try the next piece too
         else:
-            out.append(a)
             k += 1
-    return out
+    return work
 
 
 def refit_serves(

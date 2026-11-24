@@ -1,4 +1,5 @@
-"""Server labeller: click the person serving, once per rally.
+"""Server labeller: click the person serving, once per rally (or, with --hits, the person
+hitting, at every labelled hit).
 
 Your serve labels already say who served each rally (e.g. p3) and when. This tool jumps to
 each serve and draws a box around everyone the code sees on court; you click the server's
@@ -7,6 +8,11 @@ box. That ties a person in the picture to a name, so the code's player names can
 
     uv run --project pipeline python bench/server_label.py BR01
     uv run --project pipeline python bench/server_label.py 001       # a bench clip
+    uv run --project pipeline python bench/server_label.py 001 --hits    # every hitter
+
+With --hits it steps through every labelled hit (serves included) and you click the hitter;
+saved to train/labels/hitters/<clip>.json. That checks the hit detector's choice of player
+against the person you saw, without going through the code's player names.
 
 Boxes exist only on the frames with body points (every few frames), so the tool shows the one
 nearest the serve; left / right step to the ones before and after (e.g. when the server is
@@ -40,6 +46,7 @@ from clearshot.follow import in_play_area
 from shuttle_label import Frames
 
 OUT = ROOT / "train" / "labels" / "servers"
+OUT_HITS = ROOT / "train" / "labels" / "hitters"  # --hits
 BENCH_OUTPUTS = "f2575d7"
 
 
@@ -60,13 +67,19 @@ def sources(clip: str) -> tuple[Path, Path, Path]:
 
 
 class App:
-    def __init__(self, clip: str) -> None:
+    def __init__(self, clip: str, hits: bool = False) -> None:
         lab, fj, video = sources(clip)
         labels = json.loads(lab.read_text())
+        # what to click: the server of each rally, or (--hits) the hitter of every hit
         self.serves = [
-            (r["hits"][0]["frame"], r["hits"][0]["player_id"])
+            (h["frame"], h["player_id"])
             for r in labels["rallies"]
+            for h in (r["hits"] if hits else r["hits"][:1])
         ]
+        self.word, self.role, self.key = (
+            ("hit", "HITTER", "hitters") if hits else ("serve", "SERVER", "servers")
+        )
+        self.out = OUT_HITS if hits else OUT
         poses = json.loads(fj.read_text())["poses"]
         self.pose_frames = np.array([p["frame"] for p in poses])
         self.people = [
@@ -77,10 +90,10 @@ class App:
             ]
             for p in poses
         ]
-        self.path = OUT / f"{clip}.json"
+        self.path = self.out / f"{clip}.json"
         self.done: dict[int, dict | None] = {}
         if self.path.exists():
-            saved = json.loads(self.path.read_text())["servers"]
+            saved = json.loads(self.path.read_text())[self.key]
             self.done = {int(k): v for k, v in saved.items()}
         self.clip = clip
 
@@ -153,20 +166,19 @@ class App:
     def record(self, value: dict | None) -> None:
         serve, who = self.serves[self.k]
         self.done[serve] = value
-        OUT.mkdir(parents=True, exist_ok=True)
+        self.out.mkdir(parents=True, exist_ok=True)
         doc = {
-            "kind": "clearshot.train.servers",
+            "kind": f"clearshot.train.{self.key}",
             "version": 1,
             "clip": self.clip,
-            # serve frame -> the server's box on a body-point frame near it, or null (skipped)
-            "servers": {str(k): v for k, v in sorted(self.done.items())},
+            # serve (or hit) frame -> that player's box on a body-point frame near it, or null
+            # (skipped)
+            self.key: {str(k): v for k, v in sorted(self.done.items())},
         }
         self.path.write_text(json.dumps(doc, indent=1) + "\n")
-        self.msg = (
-            f"rally {self.k + 1}: {'skipped' if value is None else who + ' saved'}"
-        )
+        self.msg = f"{self.word} {self.k + 1}: {'skipped' if value is None else who + ' saved'}"
         if len(self.done) == len(self.serves):
-            self.msg += "   ALL RALLIES DONE"
+            self.msg += "   ALL DONE"
         self.open(self.next_open(self.k))
 
     # ---- drawing -------------------------------------------------------------------------
@@ -196,10 +208,11 @@ class App:
             else ("skipped" if saved is None else "done (green box)")
         )
         self.status.config(
-            text=f"rally {self.k + 1}/{len(self.serves)}   SERVER: {who}   "
-            f"frame {f} ({f - serve:+d} from the serve)   {state}   "
+            text=f"{self.word} {self.k + 1}/{len(self.serves)}   {self.role}: {who}   "
+            f"frame {f} ({f - serve:+d} from the {self.word})   {state}   "
             f"done {len(self.done)}/{len(self.serves)}   {self.msg}\n"
-            "click the server's box | left/right other frames | s skip | b back | g next not done"
+            f"click the {self.role.lower()}'s box | left/right other frames | s skip | b back | "
+            "g next not done"
         )
         self.msg = ""
 
@@ -209,7 +222,12 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("clip", help="training match (BR01) or bench clip (001)")
-    App(ap.parse_args().clip).root.mainloop()
+    ap.add_argument(
+        "--hits", action="store_true",
+        help="click the hitter of every labelled hit instead of the server of each rally",
+    )  # fmt: skip
+    args = ap.parse_args()
+    App(args.clip, args.hits).root.mainloop()
 
 
 if __name__ == "__main__":

@@ -64,3 +64,9 @@ The tool jumps to each serve and boxes everyone on court; the status line says w
 right** show the frames just before and after (boxes only exist every few frames), **s**
 skips a rally where no box fits the server, **b** goes back one rally. Every click is saved
 to `train/labels/servers/<clip>.json`; reopening carries on where you left off.
+
+**Every hitter (bench clips):** the same tool with `--hits` steps through every labelled hit
+(serves included) and you click the hitter's box. Saved to `train/labels/hitters/<clip>.json`.
+It checks which person the hit detector picks, without going through the code's player names.
+
+    uv run --project pipeline python bench/server_label.py 001 --hits

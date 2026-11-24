@@ -38,10 +38,12 @@ BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
 sys.path.insert(0, str(BENCH))
 import follow_check as fc
-from clearshot.follow import link_rallies, rally_sides
+from clearshot.follow import link_rallies, rally_sides, serve_fronts
 from clearshot.look_model import LookNet, cosine, rally_fingerprints, train_step
 from clearshot.looks import look_distance
 from clearshot.phase0.pose import iou_matrix
+from clearshot.serve_rules import apply_rules
+from hit_sides import rally_sides as team_sides
 from labels import load
 from look_crops import OUT, clip_list
 
@@ -196,8 +198,8 @@ def check_folds(args, device: str) -> None:
     nets = {"a": LookNet.load(ROOT / "weights" / "look_a.pt", device),
             "b": LookNet.load(ROOT / "weights" / "look_b.pt", device)}  # fmt: skip
     print("Servers and partners (from your clicks) whose name holds all match")
-    print("  clip     position     colours      model     model + learning this match")
-    tot = np.zeros(4, int)
+    print("  clip     position     colours      model     + learning   + serve rules")
+    tot = np.zeros(5, int)
     n = 0
     for name, fj, lab in clip_list():
         doc = json.loads(fj.read_text())
@@ -214,6 +216,15 @@ def check_folds(args, device: str) -> None:
         _, after = learn_match(
             net, crops, meta, len(rallies), device, sides, steps=args.steps
         )
+        # serve side from the labels: the server's team and which side it was on
+        a_near = [x["a_near"] for x in team_sides(doc, labels)]
+        serve_near = [
+            a_near[r] == (TEAM[rr.hits[0].player_id] == "A")
+            for r, rr in enumerate(labels.rallies)
+        ]
+        fronts = serve_fronts(poses, tracks, [f for f, _ in rallies], fpsv)
+        team_of = {k: int(v) for k, v in sides[0].items()}
+        ruled = apply_rules(after, fronts, serve_near, team_of)
         res = [
             true_score([{}] * len(rallies), facts),
             true_score(
@@ -224,6 +235,7 @@ def check_folds(args, device: str) -> None:
             ),
             true_score(link_rallies(before, cosine, sides), facts),
             true_score(after, facts),
+            true_score(ruled, facts),
         ]
         tot += [a for a, _ in res]
         n += res[0][1]

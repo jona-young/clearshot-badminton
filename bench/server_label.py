@@ -200,6 +200,9 @@ class App:
         }
         self.path.write_text(json.dumps(doc, indent=1) + "\n")
 
+    def progress(self) -> int:
+        return len(self.done)
+
     # ---- drawing -------------------------------------------------------------------------
 
     def render(self) -> None:
@@ -229,7 +232,7 @@ class App:
         self.status.config(
             text=f"{self.word} {self.k + 1}/{len(self.serves)}   {self.role}: {who}   "
             f"frame {f} ({f - serve:+d} from the {self.word})   {state}   "
-            f"done {len(self.done)}/{len(self.serves)}   {self.msg}\n"
+            f"done {self.progress()}/{len(self.serves)}   {self.msg}\n"
             f"click the {self.role.lower()}'s box | left/right other frames | s skip | b back | "
             "g next not done"
         )

@@ -1,0 +1,178 @@
+"""Review hits whose label looks wrong, one after another across all clips.
+
+    uv run --project pipeline python bench/label_review.py           # build the list, review
+    uv run --project pipeline python bench/label_review.py --list    # only print the list
+
+Flagged: hits where the box you clicked as the hitter (train/labels/hitters/) stands on the
+other side of the net from the labelled player's team that rally (side of each team from
+hit_sides.py), and hits whose hitter click was skipped. Each one opens on the frame of your
+click, with your click in green and the label in the status line.
+
+Keys
+  Enter          the label is right; next
+  1 2 3 4        the hitter is p1..p4: changes the hit label (train/labels/<clip>.json, its
+                 work-in-progress file if there is one, or bench/labels/<clip>.json); next
+  click a box    your hitter click was wrong: this box is the hitter; next
+  left / right   other body-point frames        b  back        Esc  stop (progress is kept)
+Progress: train/outputs/label_checks/review.json; reopening carries on.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+BENCH = Path(__file__).resolve().parent
+ROOT = BENCH.parent
+sys.path.insert(0, str(BENCH))
+from hit_sides import rally_sides
+from labels import load
+from look_crops import clip_list
+from server_label import App, sources
+
+TEAM = {"p1": "A", "p2": "A", "p3": "B", "p4": "B"}
+CHECKS = ROOT / "train" / "outputs" / "label_checks"
+REVIEW = CHECKS / "review.json"
+
+
+def flagged() -> dict[str, list[int]]:
+    """{clip: [hit frames]} to review."""
+    out: dict[str, list[int]] = {}
+    for name, fj, lab in clip_list():
+        hp = ROOT / "train" / "labels" / "hitters" / f"{name}.json"
+        if not hp.exists():
+            continue
+        doc = json.loads(fj.read_text())
+        labels = load(lab)
+        clicks = json.loads(hp.read_text())["hitters"]
+        by = {p["frame"]: p for p in doc["poses"]}
+        a_near = [s["a_near"] for s in rally_sides(doc, labels)]
+        for r_i, r in enumerate(labels.rallies):
+            for h in r.hits:
+                c = clicks.get(str(h.frame), "missing")
+                if c is None:  # skipped
+                    out.setdefault(name, []).append(h.frame)
+                    continue
+                if c == "missing" or c["frame"] not in by:
+                    continue
+                q = next(
+                    (q for q in by[c["frame"]]["people"] if q["box"] == c["box"]), None
+                )
+                if q is None or q.get("foot_m") is None:
+                    continue
+                label_near = a_near[r_i] == (TEAM[h.player_id] == "A")
+                if (q["foot_m"][1] < 0) != label_near:
+                    out.setdefault(name, []).append(h.frame)
+    return out
+
+
+def relabel(clip: str, frame: int, player: str) -> None:
+    """Set the hitter of the hit at `frame` in the clip's labels (and work-in-progress file)."""
+    lab, _, _ = sources(clip)
+    doc = json.loads(lab.read_text())
+    for r in doc["rallies"]:
+        for h in r["hits"]:
+            if h["frame"] == frame:
+                h["player_id"] = player
+    lab.write_text(json.dumps(doc, indent=1) + "\n")
+    wip = ROOT / "train" / "labels" / "wip" / "hits" / f"{clip}.json"
+    if wip.exists():
+        w = json.loads(wip.read_text())
+        for h in w["hits"]:
+            if h[0] == frame:
+                h[1] = player
+        wip.write_text(json.dumps(w, separators=(",", ":")))
+
+
+class Review(App):
+    def __init__(self, clip: str, frames: list[int], state: dict) -> None:
+        super().__init__(clip, hits=True)
+        players = dict(self.serves)
+        self.serves = [(f, players[f]) for f in frames]
+        self.state = state
+        self.state.setdefault(clip, {})
+        self.word, self.role = "check", "LABELLED HITTER"
+        r = self.root
+        r.title(f"Clearshot label review: {clip}")
+        r.bind("<Return>", lambda e: self.verdict("ok"))
+        for k in "1234":
+            r.bind(k, lambda e, k=k: self.verdict(f"p{k}"))
+        r.unbind("s")
+        r.bind("g", lambda e: None)
+        self.open(self.next_open(-1))
+
+    def next_open(self, k: int) -> int:
+        done = getattr(self, "state", {}).get(self.clip, {})
+        for j in range(k + 1, len(self.serves)):
+            if str(self.serves[j][0]) not in done:
+                return j
+        return -1
+
+    def open(self, k: int) -> None:
+        if k < 0:  # this clip is done
+            self.root.after(10, self.root.destroy)
+            return
+        self.k = k
+        f = self.serves[k][0]
+        click = self.done.get(f)
+        target = click["frame"] if click else f
+        self.pi = int(np.argmin(np.abs(self.pose_frames - target)))
+        self.render()
+
+    def progress(self) -> int:
+        return len(getattr(self, "state", {}).get(self.clip, {}))
+
+    def verdict(self, v: str) -> None:
+        f, label = self.serves[self.k]
+        if v != "ok" and v != label:
+            relabel(self.clip, f, v)
+        self.state[self.clip][str(f)] = v
+        save_state(self.state)
+        self.msg = f"{label} -> {v}" if v != "ok" else "kept"
+        self.open(self.next_open(self.k))
+
+    def record(self, value: dict | None) -> None:  # a click: the hitter box was wrong
+        f, _ = self.serves[self.k]
+        self.done[f] = value
+        self.save()
+        self.state[self.clip][str(f)] = "clicked again"
+        save_state(self.state)
+        self.open(self.next_open(self.k))
+
+
+def save_state(state: dict) -> None:
+    CHECKS.mkdir(parents=True, exist_ok=True)
+    REVIEW.write_text(json.dumps(state, indent=1))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--list", action="store_true", help="only print the hits to review")
+    args = ap.parse_args()
+    todo = flagged()
+    state = json.loads(REVIEW.read_text()) if REVIEW.exists() else {}
+    left = {
+        c: [f for f in fs if str(f) not in state.get(c, {})] for c, fs in todo.items()
+    }
+    print(
+        f"{sum(map(len, todo.values()))} hits to review, {sum(map(len, left.values()))} left"
+    )
+    for c, fs in left.items():
+        if fs:
+            print(f"  {c}: {fs}")
+    if args.list:
+        return
+    for c, fs in left.items():
+        if fs:
+            Review(c, fs, state).root.mainloop()
+    print("review finished")
+
+
+if __name__ == "__main__":
+    main()

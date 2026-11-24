@@ -15,6 +15,8 @@ and accepts someone further away the longer it waits. People left over are not p
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
@@ -115,44 +117,101 @@ def follow(
     return out
 
 
-def link_rallies(per_rally: list[dict[int, np.ndarray | None]], distance) -> list[dict[int, int]]:
-    """Give each rally's player numbers the match-wide names 1..N_PLAYERS.
+def rally_sides(poses: list[dict], tracks: list[dict[int, int]], rallies) -> list[dict[int, bool]]:
+    """Per rally (serve frame, end frame): for each player number seen, whether it stands on
+    the near side of the net (most of the rally)."""
+    frames = np.array([p["frame"] for p in poses])
+    out = []
+    for a, b in rallies:
+        ys: dict[int, list[float]] = {}
+        for i in np.flatnonzero((frames >= a) & (frames <= b)):
+            for j, k in tracks[i].items():
+                ys.setdefault(k, []).append(poses[i]["people"][j]["foot_m"][1])
+        out.append({k: float(np.median(v)) < 0 for k, v in ys.items()})
+    return out
+
+
+def _best_pairing(looks, sides, names, team, distance) -> dict[int, int]:
+    """The pairing of this rally's numbers with names that costs least (sum of distances;
+    a missing look costs 1). With sides, numbers on one side of the net must get names of one
+    team, and the two sides different teams (partners stay partners all match)."""
+    nums = sorted(looks)
+    ids = sorted(names)
+    cost = np.ones((len(nums), len(ids)))
+    for a, k in enumerate(nums):
+        for b, g in enumerate(ids):
+            if looks[k] is not None and names[g] is not None:
+                d = distance(looks[k], names[g])
+                cost[a, b] = 1.0 if np.isnan(d) else d
+    best, best_cost = None, np.inf
+    for perm in itertools.permutations(range(len(ids)), len(nums)):
+        if sides is not None and team:
+            side_team: dict[bool, int] = {}
+            ok = True
+            for a, b in enumerate(perm):
+                s = sides.get(nums[a])
+                t = team.get(ids[b])
+                if s is None or t is None:
+                    continue
+                if side_team.setdefault(s, t) != t:
+                    ok = False
+                    break
+            if ok and len(side_team) == 2 and side_team[True] == side_team[False]:
+                ok = False
+            if not ok:
+                continue
+        c = sum(cost[a, b] for a, b in enumerate(perm))
+        if c < best_cost:
+            best, best_cost = perm, c
+    if best is None:  # no pairing fits the sides (a side is mixed up): ignore them
+        return _best_pairing(looks, None, names, team, distance)
+    return {nums[a]: ids[b] for a, b in enumerate(best)}
+
+
+def _name_looks(per_rally, pairings) -> dict[int, np.ndarray | None]:
+    acc: dict[int, list] = {}
+    for looks, pair in zip(per_rally, pairings, strict=True):
+        for k, v in looks.items():
+            acc.setdefault(pair[k], [])
+            if v is not None:
+                acc[pair[k]].append(v)
+    return {g: np.nanmean(np.stack(v), axis=0) if v else None for g, v in acc.items()}
+
+
+def link_rallies(
+    per_rally: list[dict[int, np.ndarray | None]],
+    distance,
+    sides: list[dict[int, bool]] | None = None,
+    passes: int = 5,
+) -> list[dict[int, int]]:
+    """Give each rally's player numbers the match-wide names.
 
     Inside a rally, following by position keeps the numbers; between rallies players walk
     around and the numbers get mixed up. per_rally holds, for each rally in order, each
-    number's look (e.g. its average fingerprint). The first rally's numbers become the names.
-    Each later rally's numbers are paired with the names whose looks are closest (each name
-    used once), and each name's look becomes the average over the rallies paired with it.
-    Returns per rally {number: name}."""
-    names: dict[int, np.ndarray | None] = {}
-    seen: dict[int, int] = {}
-    out = []
-    for looks in per_rally:
-        nums = sorted(looks)
-        if not names:
-            names = {k: looks[k] for k in nums}
-            seen = {k: 1 for k in nums}
-            out.append({k: k for k in nums})
-            continue
-        ids = sorted(names)
-        cost = np.ones((len(nums), len(ids)))
-        for a, k in enumerate(nums):
-            for b, g in enumerate(ids):
-                if looks[k] is not None and names[g] is not None:
-                    d = distance(looks[k], names[g])
-                    cost[a, b] = 1.0 if np.isnan(d) else d
-        rows, cols = linear_sum_assignment(cost)
-        pairing = {nums[a]: ids[b] for a, b in zip(rows, cols, strict=True)}
-        for k, g in pairing.items():
-            if looks[k] is None:
-                continue
-            if names[g] is None:
-                names[g], seen[g] = looks[k], 1
-            else:
-                names[g] = np.where(
-                    np.isnan(names[g]), looks[k],
-                    (names[g] * seen[g] + np.nan_to_num(looks[k])) / (seen[g] + 1),
-                )  # fmt: skip
-                seen[g] += 1
-        out.append(pairing)
-    return out
+    number's look (e.g. its average fingerprint). The first rally's numbers become the names
+    (and, with sides, its two sides of the net become the two teams). First pass: each rally in
+    turn is paired with the names whose looks (averaged over the rallies paired so far) are
+    closest. Then, `passes` times, every rally is paired again with the names' looks averaged
+    over the whole match, so an early mistake doesn't spread. Returns per rally {number: name}."""
+    if not per_rally:
+        return []
+    first = per_rally[0]
+    team = {}
+    if sides:
+        team = {k: int(sides[0][k]) for k in first if k in sides[0]}
+    pairings = [{k: k for k in first}]
+    for r in range(1, len(per_rally)):
+        names = _name_looks(per_rally[:r], pairings)
+        pairings.append(
+            _best_pairing(per_rally[r], sides[r] if sides else None, names, team, distance)
+        )
+    for _ in range(passes):
+        names = _name_looks(per_rally, pairings)
+        new = [pairings[0]] + [
+            _best_pairing(per_rally[r], sides[r] if sides else None, names, team, distance)
+            for r in range(1, len(per_rally))
+        ]
+        if new == pairings:
+            break
+        pairings = new
+    return pairings

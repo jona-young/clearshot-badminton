@@ -6,7 +6,8 @@
 Flagged: hits where the box you clicked as the hitter (train/labels/hitters/) stands on the
 other side of the net from the labelled player's team that rally (side of each team from
 hit_sides.py), and hits whose hitter click was skipped. Each one opens on the frame of your
-click, with your click in green and the label in the status line.
+click, with your click in green and the label in the status line; under it, a few pictures
+of p1, p2, p3 and p4 from the same clip (from your other hitter clicks) to compare with.
 
 Keys
   Enter          the label is right; next
@@ -93,11 +94,16 @@ def relabel(clip: str, frame: int, player: str) -> None:
         wip.write_text(json.dumps(w, separators=(",", ":")))
 
 
+REF_PER_PLAYER = 3
+REF_H = 140  # height of each reference picture (pixels)
+
+
 class Review(App):
     def __init__(self, clip: str, frames: list[int], state: dict) -> None:
-        super().__init__(clip, hits=True)
+        super().__init__(clip, hits=True, extra_h=REF_H + 40)
         players = dict(self.serves)
         self.serves = [(f, players[f]) for f in frames]
+        self.show_references(players, set(frames))
         self.state = state
         self.state.setdefault(clip, {})
         self.word, self.role = "check", "LABELLED HITTER"
@@ -109,6 +115,49 @@ class Review(App):
         r.unbind("s")
         r.bind("g", lambda e: None)
         self.open(self.next_open(-1))
+
+    def show_references(self, players: dict[int, str], skip: set[int]) -> None:
+        """A strip under the picture: a few pictures of p1..p4 from this clip, from your other
+        hitter clicks (box and label agree there), so you needn't remember who is who."""
+        import tkinter as tk
+
+        import cv2
+
+        cols = []
+        for p in ("p1", "p2", "p3", "p4"):
+            hits = [
+                f
+                for f, q in sorted(players.items())
+                if q == p and f not in skip and self.done.get(f)
+            ]
+            pics = []
+            for f in hits[:: max(1, len(hits) // REF_PER_PLAYER)][:REF_PER_PLAYER]:
+                c = self.done[f]
+                img = self.frames.get(c["frame"])
+                x1, y1, x2, y2 = (int(v) for v in c["box"])
+                crop = img[max(y1, 0) : max(y2, 1), max(x1, 0) : max(x2, 1)]
+                if crop.size:
+                    w = max(1, int(crop.shape[1] * REF_H / crop.shape[0]))
+                    pics.append(cv2.resize(crop, (w, REF_H)))
+            col = np.hstack(pics) if pics else np.zeros((REF_H, 60, 3), np.uint8)
+            col = cv2.copyMakeBorder(
+                col, 28, 0, 6, 6, cv2.BORDER_CONSTANT, value=(40, 40, 40)
+            )
+            cv2.putText(
+                col, p, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2
+            )
+            cols.append(col)
+        strip = np.hstack(cols)
+        if strip.shape[1] > self.dw:
+            strip = cv2.resize(
+                strip, (self.dw, int(strip.shape[0] * self.dw / strip.shape[1]))
+            )
+        rgb = cv2.cvtColor(strip, cv2.COLOR_BGR2RGB)
+        self.ref_img = tk.PhotoImage(
+            data=f"P6 {rgb.shape[1]} {rgb.shape[0]} 255 ".encode() + rgb.tobytes(),
+            format="PPM",
+        )
+        tk.Label(self.root, image=self.ref_img, bg="black").pack()
 
     def next_open(self, k: int) -> int:
         done = getattr(self, "state", {}).get(self.clip, {})

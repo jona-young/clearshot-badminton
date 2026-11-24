@@ -68,7 +68,7 @@ def sources(clip: str) -> tuple[Path, Path, Path]:
 
 
 class App:
-    def __init__(self, clip: str, hits: bool = False) -> None:
+    def __init__(self, clip: str, hits: bool = False, extra_h: int = 0) -> None:
         lab, fj, video = sources(clip)
         labels = json.loads(lab.read_text())
         # what to click: the server of each rally, or (--hits) the hitter of every hit
@@ -120,7 +120,7 @@ class App:
         self.root.title(f"Clearshot server labeller: {clip}")
         sw, sh = (
             self.root.winfo_screenwidth() - 40,
-            self.root.winfo_screenheight() - 140,
+            self.root.winfo_screenheight() - 140 - extra_h,
         )
         self.s = min(sw / self.w, sh / self.h, 1.0)
         self.dw, self.dh = int(self.w * self.s), int(self.h * self.s)

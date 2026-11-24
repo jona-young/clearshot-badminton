@@ -155,7 +155,7 @@ def apply_rules(
             continue
         for g in sorted(set(games)):
             starter_first = _starter_is_first_name(
-                g, t, games, role, pairings, names[t], looks, distance, name_of
+                g, t, games, role, pairings, names[t], looks, distance, name_of, serving
             )
             first, second = names[t] if starter_first else names[t][::-1]
             name_of[g, t, True], name_of[g, t, False] = first, second
@@ -180,17 +180,21 @@ def apply_rules(
     return out
 
 
-def _starter_is_first_name(g, t, games, role, pairings, two, looks, distance, name_of) -> bool:
+def _starter_is_first_name(
+    g, t, games, role, pairings, two, looks, distance, name_of, serving
+) -> bool:
     """Whether team t's starter in game g gets the first of its two names: the pairing of this
     game's starter and partner with the two names whose looks (averaged over the earlier
-    games) are closest. In the first game, or without looks, the name the look model gives the
-    starter most often."""
+    games) are closest. Only rallies team t served count for the looks: the server is placed
+    far more reliably than a receiver (on BR04 the receiving rallies mixed the two players
+    up). In the first game, or without looks, the name the look model gives the starter most
+    often."""
 
     def mean_look(keep) -> np.ndarray | None:
         vs = [
             looks[r][k]
             for (r, k), (tt, st) in role.items()
-            if tt == t and keep(r, st) and looks[r].get(k) is not None
+            if tt == t and serving[r] == str(t) and keep(r, st) and looks[r].get(k) is not None
         ]
         return np.nanmean(np.stack(vs), axis=0) if vs else None
 

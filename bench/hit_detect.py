@@ -33,6 +33,8 @@ ROOT = BENCH.parent
 sys.path.insert(0, str(BENCH))
 from clearshot.hit_detect.features import NAMES, STEP_HZ, features, hit_targets, peaks
 from clearshot.hit_detect.model import HitNet
+from clearshot.live_dead.run import live_per_frame
+from clearshot.shot_finder import LIVE_AFTER_S, LIVE_BEFORE_S, LIVE_CUTOFF
 from hit_prefill import picker_doc
 from labels import Part, load
 from score import Prediction, ratio, score_hits
@@ -231,6 +233,7 @@ def main() -> None:
                 "pred": prediction(fj),
                 "x": x,
                 "frames": frames,
+                "live": live_per_frame(doc),
             }
         )
     print(f"\nBench hits (outputs {args.outputs}), within 0.1 s of a labelled hit")
@@ -240,6 +243,26 @@ def main() -> None:
         for c in clips:
             c[cut] = detect(net, c["x"], c["frames"], cut, device)
         print(line(f"detector, cutoff {cut}", hit_score(clips, lambda c, k=cut: c[k])))
+    print("\nSame, keeping only hits the live/dead detector says are in live play")
+    print(
+        "(the shot finder's own rule: live chance >= 0.3 from 0.2 s before to 0.6 s after)"
+    )
+    for cut in CUTOFFS:
+        print(
+            line(
+                f"detector, cutoff {cut}",
+                hit_score(clips, lambda c, k=cut: live(c, c[k])),
+            )
+        )
+
+
+def live(clip: dict, hits: list[int]) -> list[int]:
+    """The hits the live/dead detector lets through, by the shot finder's rule."""
+    p, fps = clip["live"], clip["labels"].clip.fps
+    a, b = round(LIVE_BEFORE_S * fps), round(LIVE_AFTER_S * fps)
+    return [
+        h for h in hits if p[max(0, h - a) : h + b + 1].max(initial=0.0) >= LIVE_CUTOFF
+    ]
 
 
 if __name__ == "__main__":

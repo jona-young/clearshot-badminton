@@ -215,3 +215,49 @@ def link_rallies(
             break
         pairings = new
     return pairings
+
+
+SERVE_LOOK_S = 0.5  # how far from the serve to look for a frame showing both players of a side
+FRONT_MAX_M = 3.0  # a lone player this close to the net is taken as the server (or receiver)
+
+
+def serve_fronts(
+    poses: list[dict], tracks: list[dict[int, int]], serve_frames, fps: float
+) -> list[dict[bool, list[int | None]]]:
+    """Per serve, for each side of the net (near = True): [front player, back player] as player
+    numbers: the server (or receiver) stands near the front service line, their partner behind.
+
+    Each side uses the body-point frame nearest the serve (within SERVE_LOOK_S) that shows both
+    of its players. If no frame does, the one player seen is the front one when they stand
+    within FRONT_MAX_M of the net, else the back one; the other place is None."""
+    pf = np.array([p["frame"] for p in poses])
+    reach = SERVE_LOOK_S * fps
+    out = []
+    for f in serve_frames:
+        near_idx = np.flatnonzero(np.abs(pf - f) <= reach)
+        near_idx = near_idx[np.argsort(np.abs(pf[near_idx] - f))]
+        if not len(near_idx):
+            near_idx = np.array([int(np.argmin(np.abs(pf - f)))])
+        sides: dict[bool, list[int | None]] = {}
+        for side in (True, False):
+            lone = None
+            for i in near_idx:
+                people = poses[i]["people"]
+                here = sorted(
+                    (abs(people[j]["foot_m"][1]), k)
+                    for j, k in tracks[i].items()
+                    if (people[j]["foot_m"][1] < 0) == side
+                )
+                if len(here) >= 2:
+                    sides[side] = [here[0][1], here[1][1]]
+                    break
+                if len(here) == 1 and lone is None:
+                    lone = here[0]
+            else:
+                if lone is not None:
+                    d, k = lone
+                    sides[side] = [k, None] if d <= FRONT_MAX_M else [None, k]
+                else:
+                    sides[side] = []
+        out.append(sides)
+    return out

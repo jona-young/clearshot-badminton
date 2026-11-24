@@ -66,7 +66,8 @@ skips a rally where no box fits the server, **b** goes back one rally. Every cli
 to `train/labels/servers/<clip>.json`; reopening carries on where you left off.
 
 **Every hitter (bench clips):** the same tool with `--hits` steps through every labelled hit
-(serves included) and you click the hitter's box. Saved to `train/labels/hitters/<clip>.json`.
+and you click the hitter's box; the serves are filled in from your server clicks, so it
+skips them. Saved to `train/labels/hitters/<clip>.json`.
 It checks which person the hit detector picks, without going through the code's player names.
 
     uv run --project pipeline python bench/server_label.py 001 --hits

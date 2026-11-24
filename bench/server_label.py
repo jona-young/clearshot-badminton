@@ -10,7 +10,8 @@ box. That ties a person in the picture to a name, so the code's player names can
     uv run --project pipeline python bench/server_label.py 001       # a bench clip
     uv run --project pipeline python bench/server_label.py 001 --hits    # every hitter
 
-With --hits it steps through every labelled hit (serves included) and you click the hitter;
+With --hits it steps through every labelled hit and you click the hitter (the serves are
+filled in from your server clicks, so it skips them);
 saved to train/labels/hitters/<clip>.json. That checks the hit detector's choice of player
 against the person you saw, without going through the code's player names.
 
@@ -96,6 +97,21 @@ class App:
             saved = json.loads(self.path.read_text())[self.key]
             self.done = {int(k): v for k, v in saved.items()}
         self.clip = clip
+        if (
+            hits
+        ):  # the serves are already clicked as servers: copy them, never overwrite
+            servers = OUT / f"{clip}.json"
+            if servers.exists():
+                clicked = json.loads(servers.read_text())["servers"]
+                serve_frames = {r["hits"][0]["frame"] for r in labels["rallies"]}
+                new = {
+                    f: clicked[str(f)]
+                    for f in serve_frames
+                    if f not in self.done and str(f) in clicked
+                }
+                if new:
+                    self.done.update(new)
+                    self.save()
 
         self.frames = Frames(video)
         first = self.frames.get(0)
@@ -166,6 +182,13 @@ class App:
     def record(self, value: dict | None) -> None:
         serve, who = self.serves[self.k]
         self.done[serve] = value
+        self.save()
+        self.msg = f"{self.word} {self.k + 1}: {'skipped' if value is None else who + ' saved'}"
+        if len(self.done) == len(self.serves):
+            self.msg += "   ALL DONE"
+        self.open(self.next_open(self.k))
+
+    def save(self) -> None:
         self.out.mkdir(parents=True, exist_ok=True)
         doc = {
             "kind": f"clearshot.train.{self.key}",
@@ -176,10 +199,6 @@ class App:
             self.key: {str(k): v for k, v in sorted(self.done.items())},
         }
         self.path.write_text(json.dumps(doc, indent=1) + "\n")
-        self.msg = f"{self.word} {self.k + 1}: {'skipped' if value is None else who + ' saved'}"
-        if len(self.done) == len(self.serves):
-            self.msg += "   ALL DONE"
-        self.open(self.next_open(self.k))
 
     # ---- drawing -------------------------------------------------------------------------
 

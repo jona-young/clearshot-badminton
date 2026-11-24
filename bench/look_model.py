@@ -7,7 +7,9 @@ players' names between rallies.
 
 Training uses the pictures of the training matches (--train, default BR01-08). Inside each
 rally, pictures of one player number are one person and pictures of two numbers are two
-people; nothing is assumed across rallies or matches (the same people may play again).
+people. With --clicks, the server clicks (train/labels/servers/) also name the server and
+partner of each rally, so one player's pictures across all rallies of a match are one person.
+Nothing is assumed across matches (the same people may play again).
 Each step takes a few rallies, a few pictures of each number in them, and pulls each
 picture's fingerprint towards the furthest picture of the same number and away from the
 nearest picture of another number (by at least MARGIN).
@@ -30,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy.optimize import linear_sum_assignment
 
 BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
@@ -77,7 +80,26 @@ def augment(x: torch.Tensor, rng: np.random.Generator) -> torch.Tensor:
     return xp[:, :, dy : dy + x.shape[2], dx : dx + x.shape[3]].clamp(0, 1)
 
 
-def train(crops: np.ndarray, grps: list, args, device: str) -> LookNet:
+def named_groups(name: str, fj: Path, lab: Path, meta: np.ndarray, offset: int) -> list:
+    """The pictures of each clicked player (server or partner) across all rallies of a match:
+    one group per match, with one list of picture indices (plus offset) per player."""
+    doc = json.loads(fj.read_text())
+    labels = load(lab)
+    facts = truth(
+        name, doc["poses"], fc.follow(doc["poses"], doc["video"]["fps"]), labels
+    )
+    who = {(r, k): p for r, k, p in facts}
+    per: dict[str, list[int]] = {}
+    for c, (r, k, _) in enumerate(meta):
+        if (r, k) in who:
+            per.setdefault(who[r, k], []).append(c + offset)
+    g = [np.array(v) for v in per.values() if len(v) >= 4]
+    return [g] if len(g) >= 2 else []
+
+
+def train(
+    crops: np.ndarray, grps: list, args, device: str, named: list = ()
+) -> LookNet:
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     net = LookNet(args.width).to(device)
@@ -86,8 +108,16 @@ def train(crops: np.ndarray, grps: list, args, device: str) -> LookNet:
     net.train()
     for it in range(1, args.iters + 1):
         idx, grp, num = [], [], []
-        for gi, g in enumerate(rng.choice(len(grps), args.rallies, replace=False)):
-            for k, ix in enumerate(grps[g]):
+        picks = [grps[g] for g in rng.choice(len(grps), args.rallies, replace=False)]
+        if named:  # whole matches: the same player across rallies is one person
+            picks += [
+                named[g]
+                for g in rng.choice(
+                    len(named), min(args.matches, len(named)), replace=False
+                )
+            ]
+        for gi, g in enumerate(picks):
+            for k, ix in enumerate(g):
                 idx += list(rng.choice(ix, PER_NUMBER, replace=len(ix) < PER_NUMBER))
                 grp += [gi] * PER_NUMBER
                 num += [k] * PER_NUMBER
@@ -155,6 +185,56 @@ def relabel(poses, rows, rallies, pairings):
     ]
 
 
+TEAM = {"p1": "A", "p2": "A", "p3": "B", "p4": "B"}
+SERVERS = ROOT / "train" / "labels" / "servers"
+
+
+def truth(name: str, poses, tracks, labels) -> list[tuple[int, int, str]]:
+    """(rally, player number, labelled name) from the server clicks: the clicked box is the
+    server, and the other followed player on the server's side is their partner."""
+    path = SERVERS / f"{name}.json"
+    if not path.exists():
+        return []
+    clicks = json.loads(path.read_text())["servers"]
+    by_frame = {p["frame"]: i for i, p in enumerate(poses)}
+    partner = {"p1": "p2", "p2": "p1", "p3": "p4", "p4": "p3"}
+    out = []
+    for r_i, r in enumerate(labels.rallies):
+        c = clicks.get(str(r.hits[0].frame))
+        if c is None or c["frame"] not in by_frame:
+            continue
+        i = by_frame[c["frame"]]
+        people = poses[i]["people"]
+        j = next((j for j, q in enumerate(people) if q["box"] == c["box"]), None)
+        k = tracks[i].get(j)
+        if k is None:
+            continue
+        server = r.hits[0].player_id
+        out.append((r_i, k, server))
+        near = people[j]["foot_m"][1] < 0
+        mates = [
+            kk for jj, kk in tracks[i].items()
+            if kk != k and (people[jj]["foot_m"][1] < 0) == near
+        ]  # fmt: skip
+        if len(mates) == 1:
+            out.append((r_i, mates[0], partner[server]))
+    return out
+
+
+def true_score(pairings: list[dict[int, int]], facts) -> tuple[int, int]:
+    """Of the clicked servers and their partners, how many get the match-long name that one
+    fixed pairing of names to labelled players gives them (the pairing that fits most)."""
+    if not facts:
+        return 0, 0
+    players = sorted({p for *_, p in facts})
+    names = sorted({pairings[r].get(k, k) for r, k, _ in facts})
+    counts = np.zeros((len(players), len(names)), int)
+    for r, k, p in facts:
+        counts[players.index(p), names.index(pairings[r].get(k, k))] += 1
+    rows, cols = linear_sum_assignment(-counts)
+    return int(counts[rows, cols].sum()), len(facts)
+
+
 def cosine(a, b) -> float:
     return float(1.0 - np.dot(a, b))
 
@@ -167,6 +247,13 @@ def main() -> None:
     ap.add_argument("--iters", type=int, default=3000)
     ap.add_argument("--rallies", type=int, default=8, help="rallies per training step")
     ap.add_argument("--width", type=int, default=32)
+    ap.add_argument(
+        "--clicks", action="store_true",
+        help="also learn from the server clicks: one player across all rallies of a match",
+    )  # fmt: skip
+    ap.add_argument(
+        "--matches", type=int, default=4, help="whole matches per training step"
+    )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--load", action="store_true")
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "look.pt")
@@ -177,22 +264,27 @@ def main() -> None:
     if args.load:
         net = LookNet.load(args.save, device)
     else:
-        all_crops, grps, off = [], [], 0
+        all_crops, grps, named, off = [], [], [], 0
+        where = {n: (fj, lab) for n, fj, lab in clips}
         for name in args.train:
             c, m = load_crops(name)
             grps += groups(m, off)
+            if args.clicks:
+                named += named_groups(name, *where[name], m, off)
             all_crops.append(c)
             off += len(c)
         crops = np.concatenate(all_crops)
         print(
             f"training on {', '.join(args.train)}: {len(crops)} pictures, {len(grps)} rallies"
         )
-        net = train(crops, grps, args, device)
-        net.save(args.save, trained_on=args.train)
+        if args.clicks:
+            print(f"  with the server clicks of {len(named)} matches")
+        net = train(crops, grps, args, device, named)
+        net.save(args.save, trained_on=args.train, clicks=args.clicks)
         print(f"saved {args.save}")
 
-    print("\nServes where the server keeps one name all match")
-    print("  clip     position   colours    model")
+    print("\nServers and partners (from your clicks) whose name holds all match")
+    print("  clip     position     colours      model")
     tot = np.zeros(3, int)
     n = 0
     for name, fj, lab in clips:
@@ -201,30 +293,24 @@ def main() -> None:
         poses, fpsv = doc["poses"], doc["video"]["fps"]
         rallies = [(r.hits[0].frame, r.end_frame) for r in labels.rallies]
         tracks = fc.follow(poses, fpsv)
-        rows = fc.numbered(poses, fpsv, new=True)
+        facts = truth(name, poses, tracks, labels)
         looks = fc.player_looks(None, poses, fj.with_name("looks.npz"))
         crops, meta = load_crops(name)
         fp = net.fingerprints(crops, device)
-        res = [fc.serve_check(doc, rows, labels)]
+        res = [true_score([{}] * len(rallies), facts)]
         for means, dist in (
             (colour_means(poses, tracks, looks, rallies), look_distance),
             (model_means(fp, meta, len(rallies)), cosine),
         ):
-            res.append(
-                fc.serve_check(
-                    doc,
-                    relabel(poses, rows, rallies, link_rallies(means, dist)),
-                    labels,
-                )
-            )
+            res.append(true_score(link_rallies(means, dist), facts))
         tot += [a for a, _ in res]
         n += res[0][1]
         tag = "" if name in args.train else "   (not trained on)"
         print(
-            f"  {name:6} " + "  ".join(f"{a:3}/{b:<3}" for a, b in res) + tag,
+            f"  {name:6} " + "  ".join(f"{a:4}/{b:<4}" for a, b in res) + tag,
             flush=True,
         )
-    print(f"  {'all':6} " + "  ".join(f"{a:3}/{n:<3}" for a in tot))
+    print(f"  {'all':6} " + "  ".join(f"{a:4}/{n:<4}" for a in tot))
 
 
 if __name__ == "__main__":

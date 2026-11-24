@@ -218,7 +218,10 @@ def link_rallies(
 
 
 SERVE_LOOK_S = 0.5  # how far from the serve to look for a frame showing both players of a side
-FRONT_MAX_M = 3.0  # a lone player this close to the net is taken as the server (or receiver)
+# a lone player this close to the net is taken as the server (or receiver), per side. Measured
+# at the clicked serves: near server 1.1-2.2 m, partner 3.3-4.2 m; far feet are tiny in the
+# picture and come out ~2 m further: far server 3.4-4.8 m, partner 5.0-6.4 m.
+FRONT_MAX_M = {True: 3.0, False: 4.9}
 
 
 def serve_fronts(
@@ -229,7 +232,7 @@ def serve_fronts(
 
     Each side uses the body-point frame nearest the serve (within SERVE_LOOK_S) that shows both
     of its players. If no frame does, the one player seen is the front one when they stand
-    within FRONT_MAX_M of the net, else the back one; the other place is None."""
+    within FRONT_MAX_M (for their side) of the net, else the back one; the other place is None."""
     pf = np.array([p["frame"] for p in poses])
     reach = SERVE_LOOK_S * fps
     out = []
@@ -256,7 +259,7 @@ def serve_fronts(
             else:
                 if lone is not None:
                     d, k = lone
-                    sides[side] = [k, None] if d <= FRONT_MAX_M else [None, k]
+                    sides[side] = [k, None] if d <= FRONT_MAX_M[side] else [None, k]
                 else:
                     sides[side] = []
         out.append(sides)

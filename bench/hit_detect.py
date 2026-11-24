@@ -90,6 +90,7 @@ def load_match(doc: dict, labels, clip: str) -> dict:
     c = {"x": x, "y": y, "mask": mask, "side": side, "side_w": side_w,
          "frames": frames, "labels": labels, "sides": sides, "fps": fps}  # fmt: skip
     c["tracks"] = follow(doc["poses"], fps)
+    c["boxes"] = [[q["box"] for q in p["people"]] for p in doc["poses"]]
     c["slots"] = slot_people(doc, frames)
     c["ends"] = np.array([r.end_frame for r in labels.rallies])
     c["hits_who"] = [(h.frame, h.player_id) for r in labels.rallies for h in r.hits]
@@ -114,6 +115,28 @@ def load_match(doc: dict, labels, clip: str) -> dict:
     return c
 
 
+NEARBY_POSES = (
+    3  # body-point frames either side to look for the person (0.25 s at 60 fps)
+)
+
+
+def _followed_nearby(c: dict, i: int, box) -> int | None:
+    """The followed player number whose box overlaps `box` most on a nearby body-point frame."""
+    from clearshot.phase0.pose import iou_matrix
+
+    for d in sorted(range(-NEARBY_POSES, NEARBY_POSES + 1), key=abs):
+        ii = i + d
+        if d == 0 or not 0 <= ii < len(c["tracks"]) or not c["tracks"][ii]:
+            continue
+        js = list(c["tracks"][ii])
+        ov = iou_matrix(
+            np.array([box], float), np.array([c["boxes"][ii][j] for j in js], float)
+        )[0]
+        if ov.max() >= 0.3:
+            return c["tracks"][ii][js[int(ov.argmax())]]
+    return None
+
+
 def who_name(c: dict, k: int, slot: int) -> str | None:
     """The labelled player (p1-p4) in player place `slot` at step k, through the followed
     number and that rally's saved names; None if nobody is there or the name is unknown."""
@@ -122,6 +145,10 @@ def who_name(c: dict, k: int, slot: int) -> str | None:
         return None
     i, j = at
     number = c["tracks"][i].get(j)
+    if (
+        number is None
+    ):  # not followed right here (lunging, jumping): look just around it
+        number = _followed_nearby(c, i, c["boxes"][i][j])
     if number is None:
         return None
     r = min(int(np.searchsorted(c["ends"], c["frames"][k])), len(c["ends"]) - 1)
@@ -140,6 +167,34 @@ _SWAP = [  # left wrist <-> right wrist, near0 <-> near1, far0 <-> far1
                 .replace("0_", "X_").replace("1_", "0_").replace("X_", "1_"))
     for n in NAMES
 ]  # fmt: skip
+
+
+def _slot_swap(a: str, b: str) -> list[int]:
+    """Column order that swaps player places a and b (all their columns)."""
+    return [
+        NAMES.index(
+            n.replace(f"{a}_", "X_").replace(f"{b}_", f"{a}_").replace("X_", f"{b}_")
+        )
+        for n in NAMES
+    ]
+
+
+_SWAP_NEAR, _SWAP_FAR = _slot_swap("near0", "near1"), _slot_swap("far0", "far1")
+
+
+def swap_places(
+    x: torch.Tensor, who: torch.Tensor, rng
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """For each chunk, swap the two players on each side of the net half the time (and the
+    hitter place with them), so places say nothing about who hits: the detector has to tell
+    the hitter by how they move."""
+    x, who = x.clone(), who.clone()
+    for cols, (a, b) in ((_SWAP_NEAR, (0, 1)), (_SWAP_FAR, (2, 3))):
+        pick = torch.from_numpy(rng.random(len(x)) < 0.5).to(x.device)
+        x[pick] = x[pick][..., cols]
+        w = who[pick]
+        who[pick] = torch.where(w == a, b, torch.where(w == b, a, w))
+    return x, who
 
 
 def mirror(x: torch.Tensor) -> torch.Tensor:
@@ -185,6 +240,8 @@ def train(data: dict, args, device: str) -> HitNet:
         if rng.random() < 0.5:
             x = mirror(x)
             who = torch.where(who >= 0, MIRROR_SLOT.to(device)[who.clamp(min=0)], who)
+        if args.swap_places:
+            x, who = swap_places(x, who, rng)
         logit = net(x)
         hit = bce(logit[:, 0], b["y"], reduction="none", pos_weight=pos_weight)
         hit = (hit * b["mask"]).sum() / b["mask"].sum().clamp(min=1)
@@ -383,6 +440,10 @@ def main() -> None:
     ap.add_argument("--pos-weight", type=float, default=5.0)
     ap.add_argument("--side-weight", type=float, default=1.0)
     ap.add_argument("--who-weight", type=float, default=1.0)
+    ap.add_argument(
+        "--no-swap-places", dest="swap_places", action="store_false",
+        help="don't swap the two players on each side during training",
+    )  # fmt: skip
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument(
         "--load", action="store_true", help="test the saved model, don't train"

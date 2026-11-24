@@ -213,8 +213,11 @@ def check_folds(args, device: str) -> None:
         net = nets["b" if name in FOLD_A else "a"]
         sides = rally_sides(poses, tracks, rallies)
         before = rally_fingerprints(net.fingerprints(crops, device), meta, len(rallies))
-        _, after = learn_match(
+        learned, after = learn_match(
             net, crops, meta, len(rallies), device, sides, steps=args.steps
+        )
+        after_looks = rally_fingerprints(
+            learned.fingerprints(crops, device), meta, len(rallies)
         )
         # serve side from the labels: the server's team and which side it was on
         a_near = [x["a_near"] for x in team_sides(doc, labels)]
@@ -224,7 +227,7 @@ def check_folds(args, device: str) -> None:
         ]
         fronts = serve_fronts(poses, tracks, [f for f, _ in rallies], fpsv)
         team_of = {k: int(v) for k, v in sides[0].items()}
-        ruled = apply_rules(after, fronts, serve_near, team_of)
+        ruled = apply_rules(after, fronts, serve_near, team_of, after_looks, cosine)
         res = [
             true_score([{}] * len(rallies), facts),
             true_score(

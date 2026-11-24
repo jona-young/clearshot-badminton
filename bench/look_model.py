@@ -38,15 +38,12 @@ BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
 sys.path.insert(0, str(BENCH))
 import follow_check as fc
-from clearshot.follow import link_rallies
-from clearshot.look_model import LookNet, to_tensor
+from clearshot.follow import link_rallies, rally_sides
+from clearshot.look_model import LookNet, cosine, rally_fingerprints, train_step
 from clearshot.looks import look_distance
 from clearshot.phase0.pose import iou_matrix
 from labels import load
 from look_crops import OUT, clip_list
-
-MARGIN = 0.3
-PER_NUMBER = 8  # pictures of each number per rally in a training step
 
 
 def load_crops(name: str):
@@ -66,18 +63,6 @@ def groups(meta: np.ndarray, offset: int) -> list[list[np.ndarray]]:
         if len(g) >= 2:
             out.append(g)
     return out
-
-
-def augment(x: torch.Tensor, rng: np.random.Generator) -> torch.Tensor:
-    """Mirror half the pictures, change brightness a little, shift by a few pixels."""
-    n = len(x)
-    flip = torch.from_numpy(rng.random(n) < 0.5).to(x.device)
-    x = torch.where(flip[:, None, None, None], x.flip(3), x)
-    x = x * torch.from_numpy(rng.uniform(0.8, 1.2, (n, 1, 1, 1))).float().to(x.device)
-    pad = 4
-    xp = torch.nn.functional.pad(x, (pad, pad, pad, pad), mode="replicate")
-    dy, dx = rng.integers(0, 2 * pad + 1, 2)
-    return xp[:, :, dy : dy + x.shape[2], dx : dx + x.shape[3]].clamp(0, 1)
 
 
 def named_groups(name: str, fj: Path, lab: Path, meta: np.ndarray, offset: int) -> list:
@@ -105,39 +90,15 @@ def train(
     net = LookNet(args.width).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=5e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.iters)
-    net.train()
     for it in range(1, args.iters + 1):
-        idx, grp, num = [], [], []
         picks = [grps[g] for g in rng.choice(len(grps), args.rallies, replace=False)]
         if named:  # whole matches: the same player across rallies is one person
-            picks += [
-                named[g]
-                for g in rng.choice(
-                    len(named), min(args.matches, len(named)), replace=False
-                )
-            ]
-        for gi, g in enumerate(picks):
-            for k, ix in enumerate(g):
-                idx += list(rng.choice(ix, PER_NUMBER, replace=len(ix) < PER_NUMBER))
-                grp += [gi] * PER_NUMBER
-                num += [k] * PER_NUMBER
-        x = augment(to_tensor(crops[np.array(idx)], device), rng)
-        f = net(x)
-        grp_t = torch.tensor(grp, device=device)
-        num_t = torch.tensor(num, device=device)
-        d = torch.cdist(f, f)
-        same_rally = grp_t[:, None] == grp_t[None]
-        same = same_rally & (num_t[:, None] == num_t[None])
-        other = same_rally & ~same
-        pos = torch.where(same, d, torch.zeros_like(d)).max(1).values
-        neg = torch.where(other, d, torch.full_like(d, 9.0)).min(1).values
-        loss = torch.relu(MARGIN + pos - neg).mean()
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
+            k = min(args.matches, len(named))
+            picks += [named[g] for g in rng.choice(len(named), k, replace=False)]
+        loss = train_step(net, opt, crops, picks, rng, device)
         sched.step()
         if it % 500 == 0 or it == args.iters:
-            print(f"  step {it}/{args.iters}  loss {loss.item():.4f}", flush=True)
+            print(f"  step {it}/{args.iters}  loss {loss:.4f}", flush=True)
     return net
 
 
@@ -158,18 +119,6 @@ def colour_means(poses, tracks, looks, rallies) -> list[dict]:
         out.append(
             {k: np.nanmean(np.stack(v), axis=0) if v else None for k, v in acc.items()}
         )
-    return out
-
-
-def model_means(fps: np.ndarray, meta: np.ndarray, n_rallies: int) -> list[dict]:
-    out = []
-    for r in range(n_rallies):
-        d = {}
-        for k in range(1, 5):
-            m = (meta[:, 0] == r) & (meta[:, 1] == k)
-            v = fps[m].mean(0) if m.any() else None
-            d[k] = None if v is None else v / max(np.linalg.norm(v), 1e-6)
-        out.append(d)
     return out
 
 
@@ -235,8 +184,51 @@ def true_score(pairings: list[dict[int, int]], facts) -> tuple[int, int]:
     return int(counts[rows, cols].sum()), len(facts)
 
 
-def cosine(a, b) -> float:
-    return float(1.0 - np.dot(a, b))
+FOLD_A, FOLD_B = [f"BR0{i}" for i in range(1, 5)], [f"BR0{i}" for i in range(5, 9)]
+
+
+def check_folds(args, device: str) -> None:
+    """Every match scored with a starting model that never saw its clicks: BR01-04 with the
+    one trained on BR05-08 (weights/look_b.pt), everything else with the one trained on
+    BR01-04 (weights/look_a.pt); then with that model after learning the match itself."""
+    from clearshot.look_model import learn_match, rally_fingerprints
+
+    nets = {"a": LookNet.load(ROOT / "weights" / "look_a.pt", device),
+            "b": LookNet.load(ROOT / "weights" / "look_b.pt", device)}  # fmt: skip
+    print("Servers and partners (from your clicks) whose name holds all match")
+    print("  clip     position     colours      model     model + learning this match")
+    tot = np.zeros(4, int)
+    n = 0
+    for name, fj, lab in clip_list():
+        doc = json.loads(fj.read_text())
+        labels = load(lab)
+        poses, fpsv = doc["poses"], doc["video"]["fps"]
+        rallies = [(r.hits[0].frame, r.end_frame) for r in labels.rallies]
+        tracks = fc.follow(poses, fpsv)
+        facts = truth(name, poses, tracks, labels)
+        looks = fc.player_looks(None, poses, fj.with_name("looks.npz"))
+        crops, meta = load_crops(name)
+        net = nets["b" if name in FOLD_A else "a"]
+        sides = rally_sides(poses, tracks, rallies)
+        before = rally_fingerprints(net.fingerprints(crops, device), meta, len(rallies))
+        _, after = learn_match(
+            net, crops, meta, len(rallies), device, sides, steps=args.steps
+        )
+        res = [
+            true_score([{}] * len(rallies), facts),
+            true_score(
+                link_rallies(
+                    colour_means(poses, tracks, looks, rallies), look_distance, sides
+                ),
+                facts,
+            ),
+            true_score(link_rallies(before, cosine, sides), facts),
+            true_score(after, facts),
+        ]
+        tot += [a for a, _ in res]
+        n += res[0][1]
+        print(f"  {name:6} " + "  ".join(f"{a:4}/{b:<4}" for a, b in res), flush=True)
+    print(f"  {'all':6} " + "  ".join(f"{a:4}/{n:<4}" for a in tot))
 
 
 def main() -> None:
@@ -256,10 +248,21 @@ def main() -> None:
     )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--load", action="store_true")
+    ap.add_argument(
+        "--folds", action="store_true",
+        help="score every match with a starting model that never saw its clicks, before and "
+        "after learning the match (needs weights/look_a.pt and look_b.pt)",
+    )  # fmt: skip
+    ap.add_argument(
+        "--steps", type=int, default=300, help="training steps per round, per match"
+    )
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "look.pt")
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
+    if args.folds:
+        check_folds(args, device)
+        return
     clips = clip_list()
     if args.load:
         net = LookNet.load(args.save, device)
@@ -300,7 +303,7 @@ def main() -> None:
         res = [true_score([{}] * len(rallies), facts)]
         for means, dist in (
             (colour_means(poses, tracks, looks, rallies), look_distance),
-            (model_means(fp, meta, len(rallies)), cosine),
+            (rally_fingerprints(fp, meta, len(rallies)), cosine),
         ):
             res.append(true_score(link_rallies(means, dist), facts))
         tot += [a for a, _ in res]

@@ -19,6 +19,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from clearshot.court import COURT_LENGTH_M, COURT_WIDTH_M
+from clearshot.looks import look_distance
 from clearshot.phase0.pose import iou_matrix
 
 N_PLAYERS = 4
@@ -29,6 +30,9 @@ GATE_SPEED_MS = 5.0  # ... plus this much per second since the track was last ma
 GATE_MAX_M = 8.0
 VEL_SMOOTH = 0.3  # share of the newest movement in a track's movement estimate
 COAST_S = 0.5  # a waiting track's expected place moves on for at most this long
+LOOK_COST_M = 20.0  # colours 0.1 apart (about partners in different clothes) cost 2 m
+LOOK_LEARN = 0.05  # share of each new look in a track's picture of its player
+ALONE_IOU = 0.05  # a person's look is learned only when their box barely touches others
 BOX_COST_M = 2.0  # a box not overlapping the track's last box at all costs this many metres
 
 
@@ -39,11 +43,17 @@ def in_play_area(foot_m) -> bool:
     )
 
 
-def follow(poses: list[dict], fps: float, n: int = N_PLAYERS) -> list[dict[int, int]]:
+def follow(
+    poses: list[dict], fps: float, looks: dict | None = None, n: int = N_PLAYERS
+) -> list[dict[int, int]]:
     """Per pose frame: {index into that frame's people: player track 1..n}.
 
     Tracks start on the first pose frame with exactly n people in the play area, numbered
-    near side first, then left to right."""
+    near side first, then left to right. looks ({(pose index, person index): look}, from
+    clearshot.looks) adds how alike the colours are: each track learns its player's colours
+    while the player stands clear of others, and a person whose colours differ costs more."""
+    looks = looks or {}
+    model = None
     out: list[dict[int, int]] = [{} for _ in poses]
     pos = vel = None
     seen = np.zeros(n)  # time each track was last matched (s)
@@ -61,6 +71,7 @@ def follow(poses: list[dict], fps: float, n: int = N_PLAYERS) -> list[dict[int, 
             pos = np.array([c[1] for c in order])
             box = np.array([p["people"][j]["box"] for j, _ in order], float)
             vel = np.zeros_like(pos)
+            model = [looks.get((i, j)) for j, _ in order]
             seen[:] = t
             out[i] = {j: k + 1 for k, (j, _) in enumerate(order)}
             continue
@@ -74,6 +85,12 @@ def follow(poses: list[dict], fps: float, n: int = N_PLAYERS) -> list[dict[int, 
         cost = cost + BOX_COST_M * (1 - iou_matrix(box, boxes))
         big = 1e6
         cost = np.where(cost <= gate[:, None], cost, big)
+        for c, (j, _) in enumerate(cand):
+            lk = looks.get((i, j))
+            for k in range(n):
+                if lk is not None and model[k] is not None and cost[k, c] < big:
+                    cost[k, c] += LOOK_COST_M * np.nan_to_num(look_distance(model[k], lk))
+        overlap = iou_matrix(boxes, boxes) - np.eye(len(boxes))
         rows, cols = linear_sum_assignment(cost)
         for k, c in zip(rows, cols, strict=True):
             if cost[k, c] >= big:
@@ -85,6 +102,13 @@ def follow(poses: list[dict], fps: float, n: int = N_PLAYERS) -> list[dict[int, 
             box[k] = boxes[c]
             seen[k] = t
             out[i][j] = k + 1
+            lk = looks.get((i, j))
+            if lk is not None and overlap[c].max(initial=0.0) < ALONE_IOU:
+                if model[k] is None:
+                    model[k] = lk.copy()
+                else:
+                    fresh = np.isnan(model[k])
+                    model[k] = np.where(fresh, lk, (1 - LOOK_LEARN) * model[k] + LOOK_LEARN * lk)
         for k in range(n):
             if seen[k] < t:
                 vel[k] *= 0.8  # a waiting track slows down

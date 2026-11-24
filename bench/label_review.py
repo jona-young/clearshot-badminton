@@ -14,7 +14,9 @@ Keys
                  work-in-progress file if there is one, or bench/labels/<clip>.json); next
   click a box    your hitter click was wrong: this box is the hitter; next
   left / right   other body-point frames        b  back        Esc  stop (progress is kept)
-Progress: train/outputs/label_checks/review.json; reopening carries on.
+The list is saved once (train/outputs/label_checks/flagged.json), so the same hits come up
+until you delete that file. Progress: train/outputs/label_checks/review.json; reopening
+carries on.
 """
 
 from __future__ import annotations
@@ -37,6 +39,9 @@ from server_label import App, sources
 TEAM = {"p1": "A", "p2": "A", "p3": "B", "p4": "B"}
 CHECKS = ROOT / "train" / "outputs" / "label_checks"
 REVIEW = CHECKS / "review.json"
+FLAGGED = (
+    CHECKS / "flagged.json"
+)  # the list, fixed once made, so fixing a hit doesn't drop it
 
 
 def flagged() -> dict[str, list[int]]:
@@ -155,7 +160,12 @@ def main() -> None:
     )
     ap.add_argument("--list", action="store_true", help="only print the hits to review")
     args = ap.parse_args()
-    todo = flagged()
+    if FLAGGED.exists():
+        todo = {c: fs for c, fs in json.loads(FLAGGED.read_text()).items()}
+    else:
+        todo = flagged()
+        CHECKS.mkdir(parents=True, exist_ok=True)
+        FLAGGED.write_text(json.dumps(todo, indent=1))
     state = json.loads(REVIEW.read_text()) if REVIEW.exists() else {}
     left = {
         c: [f for f in fs if str(f) not in state.get(c, {})] for c, fs in todo.items()

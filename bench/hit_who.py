@@ -5,9 +5,10 @@
 
 Training examples: every labelled hit on the training matches (train/labels/BR*.json). The
 side of the net comes from hit_sides.py; the two candidates are the two followed players on
-that side; the saved player names (bench/player_names.py, steps 1-5) say which candidate is
-the labelled hitter. Hits where neither (or both) candidates carry the hitter's name are left
-out. Clues: clearshot.hit_detect.who.
+that side; the hitter is the person you clicked (train/labels/hitters/), or with --names the
+candidate the saved player names (bench/player_names.py, steps 1-5) give the labelled player.
+Hits where the hitter isn't one of the two candidates are left out.
+Clues: clearshot.hit_detect.who.
 
 Test on the bench clips (never trained on): the hits the hit detector finds (weights/
 hit_detect.pt, cutoff 0.5, dead time dropped by the live/dead detector, as hit_detect.py),
@@ -63,14 +64,41 @@ class Names:
         return self.to_label.get(self.pairings[r].get(int(number)))
 
 
-def examples(clip: str):
-    """(pairs, which candidate hit) for every usable labelled hit of a training match."""
+def clicked_number(poses, tracks, pf, click: dict | None) -> int | None:
+    """The followed number of the person you clicked as the hitter (on the clicked frame, or
+    the frames just around it if they weren't followed right then)."""
+    if not click:
+        return None
+    from clearshot.phase0.pose import iou_matrix
+
+    i0 = int(np.argmin(np.abs(pf - click["frame"])))
+    box = np.array([click["box"]], float)
+    for d in sorted(range(-3, 4), key=abs):
+        i = i0 + d
+        if not 0 <= i < len(poses) or not tracks[i]:
+            continue
+        js = list(tracks[i])
+        ov = iou_matrix(
+            box, np.array([poses[i]["people"][j]["box"] for j in js], float)
+        )[0]
+        if ov.max() >= (0.95 if d == 0 else 0.3):
+            return tracks[i][js[int(ov.argmax())]]
+    return None
+
+
+def examples(clip: str, use_clicks: bool = True):
+    """(pairs, which candidate hit) for every usable labelled hit of a training match. The
+    hitter is the person you clicked (train/labels/hitters/), or without clicks the candidate
+    the saved player names give the labelled player."""
     labels = load(TRAIN / "labels" / f"{clip}.json")
     doc = picker_doc(clip)
     tracks = follow(doc["poses"], doc["video"]["fps"])
     pf = np.array([p["frame"] for p in doc["poses"]])
     names = Names(clip, labels)
     side = dict(hit_sides(doc, labels))
+    clicks = {}
+    if use_clicks and (HITTERS / f"{clip}.json").exists():
+        clicks = json.loads((HITTERS / f"{clip}.json").read_text())["hitters"]
     xs, ys = [], []
     for r in labels.rallies:
         for h in r.hits:
@@ -80,7 +108,11 @@ def examples(clip: str):
             cands = candidates(doc["poses"], tracks, h.frame, near)
             if len(cands) != 2:
                 continue
-            hit = [names.of(k, h.frame) == h.player_id for k in cands]
+            if clicks:
+                num = clicked_number(doc["poses"], tracks, pf, clicks.get(str(h.frame)))
+                hit = [k == num for k in cands]
+            else:
+                hit = [names.of(k, h.frame) == h.player_id for k in cands]
             if sum(hit) != 1:
                 continue
             xs.append(pair_inputs(doc, tracks, cands, h.frame, pf))
@@ -306,6 +338,10 @@ def main() -> None:
     ap.add_argument("--dropout", type=float, default=0.2)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--load", action="store_true")
+    ap.add_argument(
+        "--names", dest="clicks", action="store_false",
+        help="learn the hitter from the saved player names instead of your hitter clicks",
+    )  # fmt: skip
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_who.pt")
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -314,7 +350,7 @@ def main() -> None:
     else:
         xs, ys = [], []
         for lab in sorted((TRAIN / "labels").glob("BR*.json")):
-            x, y = examples(lab.stem)
+            x, y = examples(lab.stem, args.clicks)
             xs += x
             ys += y
             print(f"  {lab.stem}: {len(x)} usable hits", flush=True)

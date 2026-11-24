@@ -113,3 +113,46 @@ def follow(
             if seen[k] < t:
                 vel[k] *= 0.8  # a waiting track slows down
     return out
+
+
+def link_rallies(per_rally: list[dict[int, np.ndarray | None]], distance) -> list[dict[int, int]]:
+    """Give each rally's player numbers the match-wide names 1..N_PLAYERS.
+
+    Inside a rally, following by position keeps the numbers; between rallies players walk
+    around and the numbers get mixed up. per_rally holds, for each rally in order, each
+    number's look (e.g. its average fingerprint). The first rally's numbers become the names.
+    Each later rally's numbers are paired with the names whose looks are closest (each name
+    used once), and each name's look becomes the average over the rallies paired with it.
+    Returns per rally {number: name}."""
+    names: dict[int, np.ndarray | None] = {}
+    seen: dict[int, int] = {}
+    out = []
+    for looks in per_rally:
+        nums = sorted(looks)
+        if not names:
+            names = {k: looks[k] for k in nums}
+            seen = {k: 1 for k in nums}
+            out.append({k: k for k in nums})
+            continue
+        ids = sorted(names)
+        cost = np.ones((len(nums), len(ids)))
+        for a, k in enumerate(nums):
+            for b, g in enumerate(ids):
+                if looks[k] is not None and names[g] is not None:
+                    d = distance(looks[k], names[g])
+                    cost[a, b] = 1.0 if np.isnan(d) else d
+        rows, cols = linear_sum_assignment(cost)
+        pairing = {nums[a]: ids[b] for a, b in zip(rows, cols, strict=True)}
+        for k, g in pairing.items():
+            if looks[k] is None:
+                continue
+            if names[g] is None:
+                names[g], seen[g] = looks[k], 1
+            else:
+                names[g] = np.where(
+                    np.isnan(names[g]), looks[k],
+                    (names[g] * seen[g] + np.nan_to_num(looks[k])) / (seen[g] + 1),
+                )  # fmt: skip
+                seen[g] += 1
+        out.append(pairing)
+    return out

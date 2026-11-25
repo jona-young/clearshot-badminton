@@ -1,0 +1,164 @@
+"""Which of the two players on the hitting side made a hit.
+
+Given a hit (its frame and side of the net), the two followed players on that side are the
+candidates. For each one the model sees CLUES at K moments from WINDOW_S before the hit to
+WINDOW_S after it, plus whether they have the wrist nearest the shuttle at the hit. The same
+small network scores each candidate; the higher score is the hitter. Scoring each player on
+their own (rather than "left vs right") means the model can't learn which side of the court
+usually hits.
+
+Clues per moment (body sizes in the picture differ, so distances are in body heights):
+  seen            the player is followed at that moment (0/1)
+  wrist_dot       distance from the wrist nearest the shuttle to the shuttle (capped)
+  wrist_speed     how fast that wrist moves (body heights per second, capped)
+  wrist_up        how high the higher wrist is above the shoulders
+  dot_dx, dot_dy  where the shuttle is from the middle of the player's box (capped)
+  dot_seen        the shuttle is seen at that moment (0/1)
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch import nn
+
+WINDOW_S = 0.3
+K = 7
+CLUES = ["seen", "wrist_dot", "wrist_speed", "wrist_up", "dot_dx", "dot_dy", "dot_seen"]
+N_IN = K * len(CLUES) + 1  # + nearest wrist at the hit
+_WRISTS, _SHOULDERS = (9, 10), (5, 6)
+_MIN_CONF = 0.3
+_CAP = 3.0
+
+
+def _dot(doc: dict, f: int):
+    sh = doc["shuttle"]
+    i = f - doc["video"]["start_frame"]
+    if 0 <= i < len(sh["frame"]) and sh["source"][i] != "none" and sh["x_px"][i] is not None:
+        return np.array([sh["x_px"][i], sh["y_px"][i]])
+    return None
+
+
+def _wrists(q: dict) -> list[np.ndarray]:
+    kp = q.get("kpts")
+    if kp is None:
+        return []
+    return [np.array(kp[w][:2]) for w in _WRISTS if kp[w][2] >= _MIN_CONF]
+
+
+NEARBY_POSES = 3  # body-point frames either side to look for a player not followed at the hit
+
+
+def candidates(poses: list[dict], tracks: list[dict], f: int, near: bool) -> list[int]:
+    """The two followed player numbers on that side of the net around frame f: those on the
+    body-point frame nearest f, then (when a player isn't followed right then: lunging,
+    jumping) those on the frames just around it."""
+    pf = np.array([p["frame"] for p in poses])
+    i0 = int(np.argmin(np.abs(pf - f)))
+    out: list[int] = []
+    for d in sorted(range(-NEARBY_POSES, NEARBY_POSES + 1), key=abs):
+        i = i0 + d
+        if not 0 <= i < len(poses):
+            continue
+        people = poses[i]["people"]
+        for j, k in tracks[i].items():
+            if (people[j]["foot_m"][1] < 0) == near and k not in out:
+                out.append(k)
+        if len(out) >= 2:
+            break
+    return out[:2]
+
+
+def clues(doc: dict, tracks: list[dict], number: int, f: int, pose_frames=None) -> np.ndarray:
+    """K x len(CLUES) for one followed player around a hit at frame f."""
+    poses = doc["poses"]
+    fps = doc["video"]["fps"]
+    pf = pose_frames if pose_frames is not None else np.array([p["frame"] for p in poses])
+    out = np.zeros((K, len(CLUES)), np.float32)
+    prev = None  # (time, wrist position, body height) at the previous moment
+    for t, off in enumerate(np.linspace(-WINDOW_S, WINDOW_S, K)):
+        g = int(round(f + off * fps))
+        i = int(np.argmin(np.abs(pf - g)))
+        j = next((j for j, k in tracks[i].items() if k == number), None)
+        dot = _dot(doc, g)
+        out[t, 6] = float(dot is not None)
+        if j is None:
+            prev = None
+            continue
+        q = poses[i]["people"][j]
+        x1, y1, x2, y2 = q["box"]
+        h = max(y2 - y1, 1.0)
+        out[t, 0] = 1.0
+        wr = _wrists(q)
+        kp = q.get("kpts")
+        sh = [kp[s][1] for s in _SHOULDERS if kp[s][2] >= _MIN_CONF] if kp else []
+        if wr and sh:
+            out[t, 3] = np.clip((np.mean(sh) - min(w[1] for w in wr)) / h, -1, 1)
+        if dot is not None:
+            out[t, 4] = np.clip((dot[0] - (x1 + x2) / 2) / h, -_CAP, _CAP)
+            out[t, 5] = np.clip((dot[1] - (y1 + y2) / 2) / h, -_CAP, _CAP)
+        if wr:
+            w = min(wr, key=lambda w: np.inf if dot is None else np.hypot(*(w - dot)))
+            if dot is not None:
+                out[t, 1] = min(np.hypot(*(w - dot)) / h, _CAP)
+            else:
+                out[t, 1] = _CAP
+            if prev is not None:
+                dt = max(abs(pf[i] - prev[0]) / fps, 1e-3)
+                out[t, 2] = min(np.hypot(*(w - prev[1])) / h / dt, 20.0) / 20.0
+            prev = (pf[i], w, h)
+        else:
+            out[t, 1] = _CAP
+            prev = None
+    return out
+
+
+def pair_inputs(doc: dict, tracks: list[dict], numbers: list[int], f: int, pose_frames=None):
+    """N_IN numbers per candidate: their clues, flattened, and whether they have the wrist
+    nearest the shuttle at the hit (the middle moment)."""
+    cl = [clues(doc, tracks, k, f, pose_frames) for k in numbers]
+    mid = K // 2
+    d = [c[mid, 1] if c[mid, 0] else np.inf for c in cl]
+    best = int(np.argmin(d)) if np.isfinite(min(d)) else -1
+    return np.stack(
+        [np.concatenate([c.ravel(), [float(n == best)]]) for n, c in enumerate(cl)]
+    ).astype(np.float32)
+
+
+class WhoNet(nn.Module):
+    """Scores one candidate from their N_IN numbers; the same network scores both."""
+
+    def __init__(self, width: int = 64, dropout: float = 0.2) -> None:
+        super().__init__()
+        self.width = width
+        self.net = nn.Sequential(
+            nn.Linear(N_IN, width), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(width, width), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(width, 1),
+        )  # fmt: skip
+        self.register_buffer("mean", torch.zeros(N_IN))
+        self.register_buffer("std", torch.ones(N_IN))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """x: batch x 2 x N_IN -> batch x 2 scores."""
+        return self.net((x - self.mean) / self.std).squeeze(-1)
+
+    @torch.no_grad()
+    def pick(self, pair: np.ndarray, device: str = "cpu") -> int:
+        """Index (0 or 1) of the candidate more likely to have hit."""
+        self.eval()
+        s = self(torch.from_numpy(pair[None]).to(device))[0]
+        return int(s.argmax())
+
+    def save(self, path: Path, **extra) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({"width": self.width, "state": self.state_dict(), **extra}, path)
+
+    @classmethod
+    def load(cls, path: Path, device: str = "cpu") -> WhoNet:
+        ck = torch.load(path, map_location=device, weights_only=True)
+        net = cls(ck["width"])
+        net.load_state_dict(ck["state"])
+        return net.to(device)

@@ -48,3 +48,26 @@ The code's own hits are shown as drafts, so most hits only need checking.
    It refuses while drafts are left or rallies aren't finished, and lists them.
    It rewrites `labels/BR01.json` with every hit (the serves stay as they are).
 4. Commit `train/labels/BR01.json` and `train/labels/wip/hits/BR01.json`.
+
+## Clicking the server (for telling players apart)
+
+Ties a person in the picture to a name once per rally, so the code's player names can be
+checked and the look model can learn what each player looks like across a match. Needs the
+serves labelled and phase0 run (the boxes come from `frames.json`). Works for training matches
+and bench clips; about 3 seconds per rally.
+
+    uv run --project pipeline python bench/server_label.py BR01
+    uv run --project pipeline python bench/server_label.py 001
+
+The tool jumps to each serve and boxes everyone on court; the status line says who served
+(from your serve label). Click the server's box and it moves to the next rally. **left /
+right** show the frames just before and after (boxes only exist every few frames), **s**
+skips a rally where no box fits the server, **b** goes back one rally. Every click is saved
+to `train/labels/servers/<clip>.json`; reopening carries on where you left off.
+
+**Every hitter (bench clips):** the same tool with `--hits` steps through every labelled hit
+and you click the hitter's box; the serves are filled in from your server clicks, so it
+skips them. Saved to `train/labels/hitters/<clip>.json`.
+It checks which person the hit detector picks, without going through the code's player names.
+
+    uv run --project pipeline python bench/server_label.py 001 --hits

@@ -207,3 +207,20 @@ def peaks(p: np.ndarray, frames: np.ndarray, cutoff: float, min_gap_steps: int) 
             f += float(np.clip(off, -0.5, 0.5)) * (frames[k + 1] - frames[k - 1]) / 2
         out.append(int(round(f)))
     return out
+
+
+def slot_people(doc: dict, frames: np.ndarray) -> list[list[tuple[int, int] | None]]:
+    """Per step: for each of the 4 player places (SLOTS), (pose index, person index) of the
+    person in it on the body-point frame nearest the step, or None. Lets a place the detector
+    scores be traced back to a person (and so to a followed player)."""
+    poses = doc["poses"]
+    pf = np.array([p["frame"] for p in poses], int)
+    per_pose = []
+    for p in poses:
+        chosen = _slot_people(p["people"])
+        ids = {id(q): j for j, q in enumerate(p["people"])}
+        per_pose.append([None if q is None else ids[id(q)] for q in chosen])
+    idx = np.clip(np.searchsorted(pf, frames), 0, len(pf) - 1)
+    prev = np.clip(idx - 1, 0, len(pf) - 1)
+    idx = np.where(np.abs(pf[prev] - frames) < np.abs(pf[idx] - frames), prev, idx)
+    return [[None if j is None else (int(i), j) for j in per_pose[i]] for i in idx]

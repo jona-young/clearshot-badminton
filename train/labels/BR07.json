@@ -2,7 +2,7 @@
  "kind": "clearshot.bench.labels",
  "version": 1,
  "parts": [
-  "serves"
+  "hits"
  ],
  "clip": {
   "name": "BR07",
@@ -59,6 +59,14 @@
     {
      "frame": 4167,
      "player_id": "p2"
+    },
+    {
+     "frame": 4194,
+     "player_id": "p3"
+    },
+    {
+     "frame": 4236,
+     "player_id": "p1"
     }
    ],
    "end_frame": 4317,
@@ -69,6 +77,58 @@
     {
      "frame": 5013,
      "player_id": "p4"
+    },
+    {
+     "frame": 5063,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5086,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5119,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5142,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5212,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5237,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5302,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5328,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5354,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5383,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5412,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5431,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5455,
+     "player_id": "p1"
     }
    ],
    "end_frame": 5463,
@@ -79,6 +139,26 @@
     {
      "frame": 6373,
      "player_id": "p4"
+    },
+    {
+     "frame": 6422,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6448,
+     "player_id": "p3"
+    },
+    {
+     "frame": 6481,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6520,
+     "player_id": "p3"
+    },
+    {
+     "frame": 6573,
+     "player_id": "p3"
     }
    ],
    "end_frame": 6600,
@@ -89,6 +169,14 @@
     {
      "frame": 7469,
      "player_id": "p4"
+    },
+    {
+     "frame": 7523,
+     "player_id": "p1"
+    },
+    {
+     "frame": 7551,
+     "player_id": "p3"
     }
    ],
    "end_frame": 7642,
@@ -99,6 +187,58 @@
     {
      "frame": 8380,
      "player_id": "p1"
+    },
+    {
+     "frame": 8413,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8437,
+     "player_id": "p1"
+    },
+    {
+     "frame": 8480,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8540,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8566,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8596,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8650,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8670,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8698,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8727,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8784,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8813,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8857,
+     "player_id": "p3"
     }
    ],
    "end_frame": 8951,
@@ -119,6 +259,34 @@
     {
      "frame": 10954,
      "player_id": "p2"
+    },
+    {
+     "frame": 10981,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11010,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11048,
+     "player_id": "p4"
+    },
+    {
+     "frame": 11070,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11096,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11122,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11156,
+     "player_id": "p3"
     }
    ],
    "end_frame": 11214,
@@ -129,6 +297,18 @@
     {
      "frame": 12356,
      "player_id": "p4"
+    },
+    {
+     "frame": 12388,
+     "player_id": "p1"
+    },
+    {
+     "frame": 12414,
+     "player_id": "p4"
+    },
+    {
+     "frame": 12435,
+     "player_id": "p1"
     }
    ],
    "end_frame": 12440,
@@ -139,6 +319,30 @@
     {
      "frame": 13540,
      "player_id": "p4"
+    },
+    {
+     "frame": 13578,
+     "player_id": "p2"
+    },
+    {
+     "frame": 13613,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13642,
+     "player_id": "p1"
+    },
+    {
+     "frame": 13685,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13714,
+     "player_id": "p1"
+    },
+    {
+     "frame": 13731,
+     "player_id": "p3"
     }
    ],
    "end_frame": 13756,
@@ -149,6 +353,18 @@
     {
      "frame": 14815,
      "player_id": "p1"
+    },
+    {
+     "frame": 14842,
+     "player_id": "p3"
+    },
+    {
+     "frame": 14873,
+     "player_id": "p2"
+    },
+    {
+     "frame": 14911,
+     "player_id": "p3"
     }
    ],
    "end_frame": 14936,
@@ -159,6 +375,34 @@
     {
      "frame": 15670,
      "player_id": "p3"
+    },
+    {
+     "frame": 15702,
+     "player_id": "p1"
+    },
+    {
+     "frame": 15733,
+     "player_id": "p4"
+    },
+    {
+     "frame": 15766,
+     "player_id": "p2"
+    },
+    {
+     "frame": 15806,
+     "player_id": "p4"
+    },
+    {
+     "frame": 15837,
+     "player_id": "p1"
+    },
+    {
+     "frame": 15856,
+     "player_id": "p3"
+    },
+    {
+     "frame": 15906,
+     "player_id": "p1"
     }
    ],
    "end_frame": 15967,
@@ -169,6 +413,46 @@
     {
      "frame": 18839,
      "player_id": "p2"
+    },
+    {
+     "frame": 18866,
+     "player_id": "p4"
+    },
+    {
+     "frame": 18891,
+     "player_id": "p2"
+    },
+    {
+     "frame": 18916,
+     "player_id": "p4"
+    },
+    {
+     "frame": 18950,
+     "player_id": "p1"
+    },
+    {
+     "frame": 19000,
+     "player_id": "p3"
+    },
+    {
+     "frame": 19046,
+     "player_id": "p2"
+    },
+    {
+     "frame": 19145,
+     "player_id": "p4"
+    },
+    {
+     "frame": 19167,
+     "player_id": "p2"
+    },
+    {
+     "frame": 19196,
+     "player_id": "p3"
+    },
+    {
+     "frame": 19244,
+     "player_id": "p1"
     }
    ],
    "end_frame": 19249,
@@ -179,6 +463,22 @@
     {
      "frame": 20704,
      "player_id": "p4"
+    },
+    {
+     "frame": 20737,
+     "player_id": "p2"
+    },
+    {
+     "frame": 20771,
+     "player_id": "p3"
+    },
+    {
+     "frame": 20801,
+     "player_id": "p1"
+    },
+    {
+     "frame": 20830,
+     "player_id": "p3"
     }
    ],
    "end_frame": 20839,
@@ -189,6 +489,18 @@
     {
      "frame": 21578,
      "player_id": "p4"
+    },
+    {
+     "frame": 21608,
+     "player_id": "p1"
+    },
+    {
+     "frame": 21635,
+     "player_id": "p4"
+    },
+    {
+     "frame": 21654,
+     "player_id": "p1"
     }
    ],
    "end_frame": 21671,
@@ -199,6 +511,26 @@
     {
      "frame": 22200,
      "player_id": "p4"
+    },
+    {
+     "frame": 22238,
+     "player_id": "p2"
+    },
+    {
+     "frame": 22303,
+     "player_id": "p3"
+    },
+    {
+     "frame": 22374,
+     "player_id": "p1"
+    },
+    {
+     "frame": 22398,
+     "player_id": "p3"
+    },
+    {
+     "frame": 22458,
+     "player_id": "p1"
     }
    ],
    "end_frame": 22497,
@@ -209,6 +541,10 @@
     {
      "frame": 26404,
      "player_id": "p4"
+    },
+    {
+     "frame": 26439,
+     "player_id": "p1"
     }
    ],
    "end_frame": 26493,
@@ -219,6 +555,10 @@
     {
      "frame": 27233,
      "player_id": "p1"
+    },
+    {
+     "frame": 27270,
+     "player_id": "p4"
     }
    ],
    "end_frame": 27274,
@@ -228,6 +568,62 @@
    "hits": [
     {
      "frame": 28135,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28169,
+     "player_id": "p3"
+    },
+    {
+     "frame": 28193,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28231,
+     "player_id": "p4"
+    },
+    {
+     "frame": 28267,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28307,
+     "player_id": "p4"
+    },
+    {
+     "frame": 28359,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28410,
+     "player_id": "p3"
+    },
+    {
+     "frame": 28463,
+     "player_id": "p2"
+    },
+    {
+     "frame": 28555,
+     "player_id": "p3"
+    },
+    {
+     "frame": 28576,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28619,
+     "player_id": "p4"
+    },
+    {
+     "frame": 28675,
+     "player_id": "p1"
+    },
+    {
+     "frame": 28742,
+     "player_id": "p3"
+    },
+    {
+     "frame": 28765,
      "player_id": "p1"
     }
    ],
@@ -239,6 +635,66 @@
     {
      "frame": 29546,
      "player_id": "p3"
+    },
+    {
+     "frame": 29589,
+     "player_id": "p1"
+    },
+    {
+     "frame": 29624,
+     "player_id": "p3"
+    },
+    {
+     "frame": 29650,
+     "player_id": "p2"
+    },
+    {
+     "frame": 29683,
+     "player_id": "p4"
+    },
+    {
+     "frame": 29733,
+     "player_id": "p1"
+    },
+    {
+     "frame": 29783,
+     "player_id": "p4"
+    },
+    {
+     "frame": 29879,
+     "player_id": "p2"
+    },
+    {
+     "frame": 29908,
+     "player_id": "p4"
+    },
+    {
+     "frame": 29971,
+     "player_id": "p1"
+    },
+    {
+     "frame": 30041,
+     "player_id": "p3"
+    },
+    {
+     "frame": 30089,
+     "player_id": "p1"
+    },
+    {
+     "frame": 30135,
+     "player_id": "p3"
+    },
+    {
+     "frame": 30164,
+     "player_id": "p1"
+    },
+    {
+     "frame": 30188,
+     "player_id": "p3"
+    },
+    {
+     "frame": 30222,
+     "player_id": "p1"
     }
    ],
    "end_frame": 30281,
@@ -248,6 +704,46 @@
    "hits": [
     {
      "frame": 32559,
+     "player_id": "p2"
+    },
+    {
+     "frame": 32590,
+     "player_id": "p4"
+    },
+    {
+     "frame": 32636,
+     "player_id": "p2"
+    },
+    {
+     "frame": 32726,
+     "player_id": "p3"
+    },
+    {
+     "frame": 32769,
+     "player_id": "p1"
+    },
+    {
+     "frame": 32816,
+     "player_id": "p3"
+    },
+    {
+     "frame": 32864,
+     "player_id": "p1"
+    },
+    {
+     "frame": 32890,
+     "player_id": "p3"
+    },
+    {
+     "frame": 32913,
+     "player_id": "p1"
+    },
+    {
+     "frame": 32954,
+     "player_id": "p4"
+    },
+    {
+     "frame": 33034,
      "player_id": "p2"
     }
    ],
@@ -259,6 +755,50 @@
     {
      "frame": 34100,
      "player_id": "p4"
+    },
+    {
+     "frame": 34137,
+     "player_id": "p2"
+    },
+    {
+     "frame": 34177,
+     "player_id": "p3"
+    },
+    {
+     "frame": 34224,
+     "player_id": "p1"
+    },
+    {
+     "frame": 34312,
+     "player_id": "p3"
+    },
+    {
+     "frame": 34332,
+     "player_id": "p1"
+    },
+    {
+     "frame": 34356,
+     "player_id": "p4"
+    },
+    {
+     "frame": 34411,
+     "player_id": "p1"
+    },
+    {
+     "frame": 34483,
+     "player_id": "p3"
+    },
+    {
+     "frame": 34504,
+     "player_id": "p2"
+    },
+    {
+     "frame": 34542,
+     "player_id": "p4"
+    },
+    {
+     "frame": 34595,
+     "player_id": "p2"
     }
    ],
    "end_frame": 34603,
@@ -269,6 +809,26 @@
     {
      "frame": 35564,
      "player_id": "p4"
+    },
+    {
+     "frame": 35654,
+     "player_id": "p1"
+    },
+    {
+     "frame": 35695,
+     "player_id": "p3"
+    },
+    {
+     "frame": 35714,
+     "player_id": "p2"
+    },
+    {
+     "frame": 35735,
+     "player_id": "p3"
+    },
+    {
+     "frame": 35756,
+     "player_id": "p2"
     }
    ],
    "end_frame": 35763,
@@ -278,7 +838,39 @@
    "hits": [
     {
      "frame": 36582,
-     "player_id": "p1"
+     "player_id": "p4"
+    },
+    {
+     "frame": 36631,
+     "player_id": "p2"
+    },
+    {
+     "frame": 36655,
+     "player_id": "p3"
+    },
+    {
+     "frame": 36714,
+     "player_id": "p2"
+    },
+    {
+     "frame": 36733,
+     "player_id": "p3"
+    },
+    {
+     "frame": 36802,
+     "player_id": "p2"
+    },
+    {
+     "frame": 36823,
+     "player_id": "p3"
+    },
+    {
+     "frame": 36887,
+     "player_id": "p2"
+    },
+    {
+     "frame": 36906,
+     "player_id": "p3"
     }
    ],
    "end_frame": 36929,
@@ -289,6 +881,18 @@
     {
      "frame": 38269,
      "player_id": "p1"
+    },
+    {
+     "frame": 38303,
+     "player_id": "p3"
+    },
+    {
+     "frame": 38335,
+     "player_id": "p2"
+    },
+    {
+     "frame": 38357,
+     "player_id": "p3"
     }
    ],
    "end_frame": 38395,
@@ -298,6 +902,22 @@
    "hits": [
     {
      "frame": 39133,
+     "player_id": "p3"
+    },
+    {
+     "frame": 39168,
+     "player_id": "p1"
+    },
+    {
+     "frame": 39211,
+     "player_id": "p4"
+    },
+    {
+     "frame": 39249,
+     "player_id": "p2"
+    },
+    {
+     "frame": 39271,
      "player_id": "p3"
     }
    ],
@@ -309,6 +929,34 @@
     {
      "frame": 40258,
      "player_id": "p2"
+    },
+    {
+     "frame": 40289,
+     "player_id": "p4"
+    },
+    {
+     "frame": 40321,
+     "player_id": "p2"
+    },
+    {
+     "frame": 40357,
+     "player_id": "p3"
+    },
+    {
+     "frame": 40389,
+     "player_id": "p1"
+    },
+    {
+     "frame": 40427,
+     "player_id": "p3"
+    },
+    {
+     "frame": 40451,
+     "player_id": "p1"
+    },
+    {
+     "frame": 40490,
+     "player_id": "p3"
     }
    ],
    "end_frame": 40529,
@@ -319,6 +967,50 @@
     {
      "frame": 41159,
      "player_id": "p4"
+    },
+    {
+     "frame": 41212,
+     "player_id": "p2"
+    },
+    {
+     "frame": 41241,
+     "player_id": "p4"
+    },
+    {
+     "frame": 41324,
+     "player_id": "p2"
+    },
+    {
+     "frame": 41349,
+     "player_id": "p4"
+    },
+    {
+     "frame": 41389,
+     "player_id": "p2"
+    },
+    {
+     "frame": 41411,
+     "player_id": "p4"
+    },
+    {
+     "frame": 41468,
+     "player_id": "p2"
+    },
+    {
+     "frame": 41511,
+     "player_id": "p4"
+    },
+    {
+     "frame": 41533,
+     "player_id": "p2"
+    },
+    {
+     "frame": 41554,
+     "player_id": "p4"
+    },
+    {
+     "frame": 41584,
+     "player_id": "p2"
     }
    ],
    "end_frame": 41645,
@@ -329,6 +1021,74 @@
     {
      "frame": 43485,
      "player_id": "p1"
+    },
+    {
+     "frame": 43519,
+     "player_id": "p3"
+    },
+    {
+     "frame": 43557,
+     "player_id": "p1"
+    },
+    {
+     "frame": 43587,
+     "player_id": "p3"
+    },
+    {
+     "frame": 43604,
+     "player_id": "p1"
+    },
+    {
+     "frame": 43647,
+     "player_id": "p4"
+    },
+    {
+     "frame": 43667,
+     "player_id": "p2"
+    },
+    {
+     "frame": 43724,
+     "player_id": "p3"
+    },
+    {
+     "frame": 43769,
+     "player_id": "p1"
+    },
+    {
+     "frame": 43794,
+     "player_id": "p4"
+    },
+    {
+     "frame": 43832,
+     "player_id": "p2"
+    },
+    {
+     "frame": 43912,
+     "player_id": "p3"
+    },
+    {
+     "frame": 43944,
+     "player_id": "p2"
+    },
+    {
+     "frame": 43976,
+     "player_id": "p4"
+    },
+    {
+     "frame": 43999,
+     "player_id": "p1"
+    },
+    {
+     "frame": 44046,
+     "player_id": "p3"
+    },
+    {
+     "frame": 44104,
+     "player_id": "p1"
+    },
+    {
+     "frame": 44145,
+     "player_id": "p3"
     }
    ],
    "end_frame": 44233,
@@ -339,6 +1099,10 @@
     {
      "frame": 45962,
      "player_id": "p1"
+    },
+    {
+     "frame": 46007,
+     "player_id": "p4"
     }
    ],
    "end_frame": 46021,
@@ -349,6 +1113,18 @@
     {
      "frame": 47003,
      "player_id": "p1"
+    },
+    {
+     "frame": 47033,
+     "player_id": "p3"
+    },
+    {
+     "frame": 47055,
+     "player_id": "p2"
+    },
+    {
+     "frame": 47100,
+     "player_id": "p3"
     }
    ],
    "end_frame": 47137,
@@ -358,6 +1134,22 @@
    "hits": [
     {
      "frame": 48070,
+     "player_id": "p3"
+    },
+    {
+     "frame": 48102,
+     "player_id": "p1"
+    },
+    {
+     "frame": 48136,
+     "player_id": "p4"
+    },
+    {
+     "frame": 48190,
+     "player_id": "p2"
+    },
+    {
+     "frame": 48223,
      "player_id": "p3"
     }
    ],
@@ -369,6 +1161,34 @@
     {
      "frame": 48987,
      "player_id": "p3"
+    },
+    {
+     "frame": 49024,
+     "player_id": "p2"
+    },
+    {
+     "frame": 49061,
+     "player_id": "p4"
+    },
+    {
+     "frame": 49092,
+     "player_id": "p1"
+    },
+    {
+     "frame": 49121,
+     "player_id": "p4"
+    },
+    {
+     "frame": 49146,
+     "player_id": "p1"
+    },
+    {
+     "frame": 49197,
+     "player_id": "p3"
+    },
+    {
+     "frame": 49279,
+     "player_id": "p1"
     }
    ],
    "end_frame": 49332,
@@ -379,6 +1199,26 @@
     {
      "frame": 50988,
      "player_id": "p2"
+    },
+    {
+     "frame": 51016,
+     "player_id": "p3"
+    },
+    {
+     "frame": 51049,
+     "player_id": "p1"
+    },
+    {
+     "frame": 51065,
+     "player_id": "p3"
+    },
+    {
+     "frame": 51089,
+     "player_id": "p1"
+    },
+    {
+     "frame": 51115,
+     "player_id": "p3"
     }
    ],
    "end_frame": 51136,
@@ -388,6 +1228,38 @@
    "hits": [
     {
      "frame": 51876,
+     "player_id": "p4"
+    },
+    {
+     "frame": 51918,
+     "player_id": "p1"
+    },
+    {
+     "frame": 51963,
+     "player_id": "p3"
+    },
+    {
+     "frame": 51995,
+     "player_id": "p1"
+    },
+    {
+     "frame": 52035,
+     "player_id": "p4"
+    },
+    {
+     "frame": 52053,
+     "player_id": "p1"
+    },
+    {
+     "frame": 52100,
+     "player_id": "p3"
+    },
+    {
+     "frame": 52149,
+     "player_id": "p1"
+    },
+    {
+     "frame": 52260,
      "player_id": "p4"
     }
    ],

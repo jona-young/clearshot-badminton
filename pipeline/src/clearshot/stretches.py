@@ -108,9 +108,11 @@ def chain_names(
        pictures (start: the order the saved names give).
     2. Name the persons last. With serves (serve frame per rally) the votes come from the
        serve itself, before anyone crosses: each player of the serving pair (serve_near: per
-       rally, whether the serve is hit from the near side) with a picture within `reach` frames
-       of the serve (pictures are only saved when nobody's box touches the player) votes their
-       saved name for whichever person those pictures look like most. Only the serving pair:
+       rally, whether the serve is hit from the near side) with pictures within `reach` frames
+       of the serve, or later while the pair is still in the stretch that starts at the serve
+       (they haven't come close yet, so the follower can't have swapped them), votes their
+       saved name for whichever person those pictures look like most (pictures are only saved
+       when nobody's box touches the player). Only the serving pair:
        the score says who serves, so their saved names are right at the serve; the receiving
        pair's often aren't. Without serves, each
        number's saved name at a rally's first stretch votes for the person that number has.
@@ -163,9 +165,16 @@ def chain_names(
             for k, p_ in ps.items():
                 gallery.setdefault((team, p_), []).extend(pics.get((n, k), []))
         votes = {t: np.zeros(2) for t in votes}
+        pf = np.array([p["frame"] for p in poses])
+        until: dict[tuple[int, int], float] = {}  # (rally, number) -> last frame that may vote
+        for st in stretches:
+            if pf[st.a] - serves[st.rally] <= reach:
+                for k in st.numbers:
+                    until[(st.rally, k)] = max(serves[st.rally] + reach, pf[st.b])
         at_serve: dict[tuple[int, int], list[int]] = {}
         for q, (r, k, f) in enumerate(meta):
-            if abs(f - serves[r]) <= reach:
+            end = until.get((int(r), int(k)), serves[r] + reach)
+            if serves[r] - reach <= f <= end:
                 at_serve.setdefault((int(r), int(k)), []).append(q)
         serving = {
             (st.rally, k) for st in stretches for k in st.numbers

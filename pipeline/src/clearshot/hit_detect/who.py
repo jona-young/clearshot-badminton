@@ -51,10 +51,13 @@ def _wrists(q: dict) -> list[np.ndarray]:
 NEARBY_POSES = 3  # body-point frames either side to look for a player not followed at the hit
 
 
-def candidates(poses: list[dict], tracks: list[dict], f: int, near: bool) -> list[int]:
-    """The two followed player numbers on that side of the net around frame f: those on the
+def candidates(
+    poses: list[dict], tracks: list[dict], f: int, near: bool, limit: int | None = 2
+) -> list[int]:
+    """The followed player numbers on that side of the net around frame f: those on the
     body-point frame nearest f, then (when a player isn't followed right then: lunging,
-    jumping) those on the frames just around it."""
+    jumping) those on the frames just around it, until there are two. At most `limit` (None:
+    all found; the which-of-2 model scores each on their own, so 1 or 3 work too)."""
     pf = np.array([p["frame"] for p in poses])
     i0 = int(np.argmin(np.abs(pf - f)))
     out: list[int] = []
@@ -68,13 +71,28 @@ def candidates(poses: list[dict], tracks: list[dict], f: int, near: bool) -> lis
                 out.append(k)
         if len(out) >= 2:
             break
-    return out[:2]
+    return out[:limit] if limit else out
 
 
 SIDE_S = 2.0  # a side's two numbers: the two followed most on it within this many seconds
 FILL_GATE_M = 1.0  # a missing player may be this far from where they were last followed ...
 FILL_SPEED_MS = 5.0  # ... plus this much per second since then
 FILL_MAX_M = 4.0
+
+
+def _side_numbers(poses, tracks, f, near, fps):
+    """The hitting side's two numbers (followed most on it within SIDE_S of f), and the
+    body-point frames (indices) where each is followed within that time."""
+    pf = np.array([p["frame"] for p in poses])
+    span = np.flatnonzero(np.abs(pf - f) <= SIDE_S * fps)
+    count: dict[int, int] = {}
+    for i in span:
+        for j, k in tracks[i].items():
+            if (poses[i]["people"][j]["foot_m"][1] < 0) == near:
+                count[k] = count.get(k, 0) + 1
+    side = sorted(count, key=count.get, reverse=True)[:2]
+    seen = {k: np.array([i for i in span if k in tracks[i].values()]) for k in side}
+    return side, seen
 
 
 def fill_at_hit(
@@ -89,14 +107,7 @@ def fill_at_hit(
     that number was followed closest in time (within FILL_GATE_M + FILL_SPEED_MS per second).
     Only those frames change, in a copy; the follower's own numbers are never changed."""
     pf = np.array([p["frame"] for p in poses])
-    span = np.flatnonzero(np.abs(pf - f) <= SIDE_S * fps)
-    count: dict[int, int] = {}
-    for i in span:
-        for j, k in tracks[i].items():
-            if (poses[i]["people"][j]["foot_m"][1] < 0) == near:
-                count[k] = count.get(k, 0) + 1
-    side = sorted(count, key=count.get, reverse=True)[:2]
-    seen = {k: np.array([i for i in span if k in tracks[i].values()]) for k in side}
+    side, seen = _side_numbers(poses, tracks, f, near, fps)
     i0 = int(np.argmin(np.abs(pf - f)))
     reach = round(WINDOW_S * fps / max(np.median(np.diff(pf)), 1)) + NEARBY_POSES
     out = list(tracks)
@@ -124,6 +135,55 @@ def fill_at_hit(
         for _, k, j in sorted(pairs):
             if k not in new.values() and j not in new:
                 new[j] = k
+        out[i] = new
+    return out
+
+
+LOOK_REACH = 1.5  # a missing player is looked for this many of their body heights away
+LOOK_MIN = 0.7  # and must look this alike (fingerprint cosine) to who they were
+
+
+def fill_by_look(
+    poses: list[dict], tracks: list[dict], f: int, near: bool, fps: float, look
+) -> list[dict]:
+    """Like fill_at_hit, for players whose feet seem far from where they were (mid-jump the
+    feet are in the air, so they seem metres away, often sideways or across the net): on each
+    body-point frame around the hit, a number of the hitting side that nobody has goes to the
+    person not followed on that frame, within LOOK_REACH body heights in the picture of where
+    that number was followed closest in time, who looks most like them (look(frame, box) ->
+    fingerprint of length 1, e.g. the look model; at least LOOK_MIN alike)."""
+    pf = np.array([p["frame"] for p in poses])
+    side, seen = _side_numbers(poses, tracks, f, near, fps)
+    i0 = int(np.argmin(np.abs(pf - f)))
+    reach = round(WINDOW_S * fps / max(np.median(np.diff(pf)), 1)) + NEARBY_POSES
+    out = list(tracks)
+    ref: dict[int, tuple] = {}
+    for i in range(max(i0 - reach, 0), min(i0 + reach + 1, len(poses))):
+        missing = [k for k in side if k not in tracks[i].values() and len(seen[k])]
+        free = [j for j in range(len(poses[i]["people"])) if j not in tracks[i]]
+        if not missing or not free:
+            continue
+        new = dict(tracks[i])
+        for k in missing:
+            last = seen[k][np.argmin(np.abs(seen[k] - i))]
+            j_last = next(j for j, kk in tracks[last].items() if kk == k)
+            box = np.asarray(poses[last]["people"][j_last]["box"], float)
+            if k not in ref or ref[k][0] != last:
+                ref[k] = (last, look(int(pf[last]), box))
+            h = box[3] - box[1]
+            mid = (box[:2] + box[2:]) / 2
+            best, best_j = LOOK_MIN, None
+            for j in free:
+                if j in new:
+                    continue
+                b = np.asarray(poses[i]["people"][j]["box"], float)
+                if np.linalg.norm((b[:2] + b[2:]) / 2 - mid) > LOOK_REACH * h:
+                    continue
+                sim = float(np.dot(look(int(pf[i]), b), ref[k][1]))
+                if sim > best:
+                    best, best_j = sim, j
+            if best_j is not None:
+                new[best_j] = k
         out[i] = new
     return out
 

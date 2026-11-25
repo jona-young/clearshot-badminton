@@ -36,7 +36,13 @@ from clearshot import stretches
 from clearshot.follow import follow, rally_sides
 from clearshot.hit_detect.model import HitNet
 from clearshot.hit_detect.who import (
-    CLUES, N_IN, K, WhoNet, candidates, fill_at_hit, pair_inputs,
+    CLUES,
+    N_IN,
+    K,
+    WhoNet,
+    candidates,
+    fill_at_hit,
+    pair_inputs,
 )  # fmt: skip
 from clearshot.live_dead.run import live_per_frame
 from clearshot.look_model import LookNet, cosine, learn_match

@@ -88,10 +88,11 @@ def clicked_number(poses, tracks, pf, click: dict | None) -> int | None:
     return None
 
 
-def examples(clip: str, use_clicks: bool = True):
+def examples(clip: str, use_clicks: bool = True, fill: bool = True):
     """(pairs, which candidate hit) for every usable labelled hit of a training match. The
     hitter is the person you clicked (train/labels/hitters/), or without clicks the candidate
-    the saved player names give the labelled player."""
+    the saved player names give the labelled player. With `fill`, the hitting side's missing
+    players are filled in around each hit first (fill_at_hit), as in the test."""
     labels = load(TRAIN / "labels" / f"{clip}.json")
     doc = picker_doc(clip)
     tracks = follow(doc["poses"], doc["video"]["fps"])
@@ -107,17 +108,20 @@ def examples(clip: str, use_clicks: bool = True):
             near = side.get(h.frame)
             if near is None:
                 continue
-            cands = candidates(doc["poses"], tracks, h.frame, near)
+            ft = tracks
+            if fill:
+                ft = fill_at_hit(doc["poses"], tracks, h.frame, near, doc["video"]["fps"])
+            cands = candidates(doc["poses"], ft, h.frame, near)
             if len(cands) != 2:
                 continue
             if clicks:
-                num = clicked_number(doc["poses"], tracks, pf, clicks.get(str(h.frame)))
+                num = clicked_number(doc["poses"], ft, pf, clicks.get(str(h.frame)))
                 hit = [k == num for k in cands]
             else:
                 hit = [names.of(k, h.frame) == h.player_id for k in cands]
             if sum(hit) != 1:
                 continue
-            xs.append(pair_inputs(doc, tracks, cands, h.frame, pf))
+            xs.append(pair_inputs(doc, ft, cands, h.frame, pf))
             ys.append(hit.index(True))
     return xs, ys
 
@@ -342,7 +346,7 @@ def main() -> None:
     else:
         xs, ys = [], []
         for lab in sorted((TRAIN / "labels").glob("BR*.json")):
-            x, y = examples(lab.stem, args.clicks)
+            x, y = examples(lab.stem, args.clicks, args.fill)
             xs += x
             ys += y
             print(f"  {lab.stem}: {len(x)} usable hits", flush=True)

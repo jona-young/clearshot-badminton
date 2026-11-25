@@ -96,14 +96,16 @@ def clicked_number(poses, tracks, pf, click: dict | None) -> int | None:
     return None
 
 
-def examples(clip: str, use_clicks: bool = True, fill: bool = True):
+def examples(clip: str, use_clicks: bool = True, fill: bool = True, look_fill: bool = False):
     """(pairs, which candidate hit) for every usable labelled hit of a training match. The
     hitter is the person you clicked (train/labels/hitters/), or without clicks the candidate
     the saved player names give the labelled player. With `fill`, the hitting side's missing
-    players are filled in around each hit first (fill_at_hit), as in the test."""
+    players are filled in around each hit first (fill_at_hit), as in the test; with
+    `look_fill` also players mid-jump (fill_by_look)."""
     labels = load(TRAIN / "labels" / f"{clip}.json")
     doc = picker_doc(clip)
     tracks = follow(doc["poses"], doc["video"]["fps"])
+    look = Look(ROOT / doc["video"]["path"], "cuda" if torch.cuda.is_available() else "cpu") if look_fill else None
     pf = np.array([p["frame"] for p in doc["poses"]])
     names = Names(clip, labels)
     side = dict(hit_sides(doc, labels))
@@ -119,6 +121,8 @@ def examples(clip: str, use_clicks: bool = True, fill: bool = True):
             ft = tracks
             if fill:
                 ft = fill_at_hit(doc["poses"], tracks, h.frame, near, doc["video"]["fps"])
+            if look_fill:
+                ft = fill_by_look(doc["poses"], ft, h.frame, near, doc["video"]["fps"], look)
             cands = candidates(doc["poses"], ft, h.frame, near)
             if len(cands) != 2:
                 continue
@@ -198,7 +202,7 @@ class Look:
 
 def test(
     net: WhoNet, device: str, outputs: str, fill: bool = True, any_count: bool = True,
-    look_fill: bool = False,
+    look_fill: bool = True,
 ) -> None:  # fmt: skip
     """Prints the funnel of all labelled bench hits: not found, hitter not followed at the
     hit, partner picked, right person but wrong name, right. A hitter counts as followed when
@@ -419,9 +423,8 @@ def main() -> None:
         help="decide only when exactly 2 players are found on the hitting side",
     )  # fmt: skip
     ap.add_argument(
-        "--look-fill", action="store_true",
-        help="also fill in players mid-jump by look (fill_by_look; the which-of-2 model isn't "
-        "trained on those moments yet)",
+        "--no-look-fill", dest="look_fill", action="store_false",
+        help="don't fill in players mid-jump by look (fill_by_look), in training or the test",
     )  # fmt: skip
     ap.add_argument("--look", type=Path, default=LOOK, help="look model to name players with")
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_who.pt")
@@ -433,7 +436,7 @@ def main() -> None:
     else:
         xs, ys = [], []
         for lab in sorted((TRAIN / "labels").glob("BR*.json")):
-            x, y = examples(lab.stem, args.clicks, args.fill)
+            x, y = examples(lab.stem, args.clicks, args.fill, args.look_fill)
             xs += x
             ys += y
             print(f"  {lab.stem}: {len(x)} usable hits", flush=True)

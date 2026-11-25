@@ -27,26 +27,47 @@ sys.path.insert(0, str(BENCH))
 from shuttle_pick import MATCHES  # noqa: E402
 
 
-def code_hits(match: str) -> list[list]:
-    """[frame, player_id] of every shot the code finds, picker dots, current shot finder."""
-    from clearshot.court import CourtPlane
-    from clearshot.match_build import build_match
+PICKED = TRAIN / "outputs" / "picker_dots"  # saved picker dots per match (git-ignored)
+PICKED_MODEL = "TrackNetV3 (stock) + shuttle picker + InpaintNet + shuttle_clean"
+
+
+def picker_doc(match: str) -> dict:
+    """train/outputs/<match>/frames.json with its dots redone by the shuttle picker from the
+    saved candidate spots. The new dots are saved to PICKED/<match>.json and reused; delete
+    that file after retraining the picker."""
+    doc = json.loads((TRAIN / "outputs" / match / "frames.json").read_text())
+    saved = PICKED / f"{match}.json"
+    if saved.exists():
+        doc.update(json.loads(saved.read_text()))
+        doc["models"]["shuttle"] = PICKED_MODEL
+        return doc
     from clearshot.phase0.shuttle import ShuttleTracker
     from clearshot.phase0.shuttle_clean import clean, to_block
     from clearshot.phase0.shuttle_pick import Scene, load_picker, pick_track
 
-    src, out = TRAIN / "outputs" / match, TRAIN / "outputs" / "hit_prefill" / match
     net = load_picker()
     if net is None:
         raise SystemExit("no picker weights: run bench/shuttle_pick.py first")
-    doc = json.loads((src / "frames.json").read_text())
     v = doc["video"]
     raw = pick_track(doc["shuttle_candidates"], Scene.from_doc(doc), net)
     inp = ShuttleTracker().inpaint(raw, v["width"], v["height"])
     track, _ = clean(inp, v["width"], v["fps"])
     f0 = v.get("start_frame", 0)
-    doc["shuttle_raw"], doc["shuttle"] = to_block(inp, f0), to_block(track, f0)
-    doc["models"]["shuttle"] = "TrackNetV3 (stock) + shuttle picker + InpaintNet + shuttle_clean"
+    new = {"shuttle_raw": to_block(inp, f0), "shuttle": to_block(track, f0)}
+    PICKED.mkdir(parents=True, exist_ok=True)
+    saved.write_text(json.dumps(new, separators=(",", ":")))
+    doc.update(new)
+    doc["models"]["shuttle"] = PICKED_MODEL
+    return doc
+
+
+def code_hits(match: str) -> list[list]:
+    """[frame, player_id] of every shot the code finds, picker dots, current shot finder."""
+    from clearshot.court import CourtPlane
+    from clearshot.match_build import build_match
+
+    src, out = TRAIN / "outputs" / match, TRAIN / "outputs" / "hit_prefill" / match
+    doc = picker_doc(match)
     match_doc = build_match(doc, CourtPlane.load(src / "court.json"), match_id=match)
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(src / "court.json", out / "court.json")

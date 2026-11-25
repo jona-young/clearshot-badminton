@@ -46,11 +46,13 @@ def clip_list(outputs: str = "f2575d7") -> list[tuple[str, Path, Path]]:
     return out
 
 
-def wanted(doc: dict, labels) -> dict[int, list[tuple[int, int, int]]]:
+def wanted(
+    doc: dict, labels, per_s: float = CROPS_PER_S
+) -> dict[int, list[tuple[int, int, int]]]:
     """{frame: [(person index, rally index, player number)]} of the pictures to cut."""
     poses, fps = doc["poses"], doc["video"]["fps"]
     tracks = follow(poses, fps)
-    step = max(1, round(fps / doc["pose_stride"] / CROPS_PER_S))
+    step = max(1, round(fps / doc["pose_stride"] / per_s))
     out: dict[int, list] = {}
     for r_i, r in enumerate(labels.rallies):
         a, b = r.hits[0].frame, r.end_frame
@@ -65,13 +67,13 @@ def wanted(doc: dict, labels) -> dict[int, list[tuple[int, int, int]]]:
     return out
 
 
-def cut(item: tuple[str, Path, Path]) -> str:
+def cut(item: tuple[str, Path, Path], per_s: float = CROPS_PER_S, prefix: str = "") -> str:
     name, fj, lab = item
-    path = OUT / f"{name}.npz"
+    path = OUT / f"{prefix}{name}.npz"
     if path.exists():
         return f"{name}: exists, skipped"
     doc = json.loads(fj.read_text())
-    want = wanted(doc, load(lab))
+    want = wanted(doc, load(lab), per_s)
     by_frame = {p["frame"]: p for p in doc["poses"]}
     cap = cv2.VideoCapture(str(ROOT / doc["video"]["path"]))
     crops, meta = [], []
@@ -112,9 +114,13 @@ def cut(item: tuple[str, Path, Path]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--per-s", type=float, default=CROPS_PER_S, help="pictures a second")
+    ap.add_argument("--prefix", default="", help="saved as <prefix><clip>.npz")
+    ap.add_argument("--clips", nargs="*", help="only these clips")
     args = ap.parse_args()
+    clips = [c for c in clip_list() if not args.clips or c[0] in args.clips]
     with Pool(args.jobs) as pool:
-        for line in pool.imap_unordered(cut, clip_list()):
+        for line in pool.starmap(cut, [(c, args.per_s, args.prefix) for c in clips]):
             print(line, flush=True)
 
 

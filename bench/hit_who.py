@@ -32,9 +32,18 @@ BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
 sys.path.insert(0, str(BENCH))
 import hit_detect as hd
+from clearshot import stretches
 from clearshot.follow import follow, rally_sides
 from clearshot.hit_detect.model import HitNet
-from clearshot.hit_detect.who import CLUES, N_IN, K, WhoNet, candidates, pair_inputs
+from clearshot.hit_detect.who import (
+    CLUES,
+    N_IN,
+    K,
+    WhoNet,
+    candidates,
+    fill_at_hit,
+    pair_inputs,
+)  # fmt: skip
 from clearshot.live_dead.run import live_per_frame
 from clearshot.look_model import LookNet, cosine, learn_match
 from clearshot.phase0.pose import iou_matrix
@@ -86,10 +95,11 @@ def clicked_number(poses, tracks, pf, click: dict | None) -> int | None:
     return None
 
 
-def examples(clip: str, use_clicks: bool = True):
+def examples(clip: str, use_clicks: bool = True, fill: bool = True):
     """(pairs, which candidate hit) for every usable labelled hit of a training match. The
     hitter is the person you clicked (train/labels/hitters/), or without clicks the candidate
-    the saved player names give the labelled player."""
+    the saved player names give the labelled player. With `fill`, the hitting side's missing
+    players are filled in around each hit first (fill_at_hit), as in the test."""
     labels = load(TRAIN / "labels" / f"{clip}.json")
     doc = picker_doc(clip)
     tracks = follow(doc["poses"], doc["video"]["fps"])
@@ -105,17 +115,20 @@ def examples(clip: str, use_clicks: bool = True):
             near = side.get(h.frame)
             if near is None:
                 continue
-            cands = candidates(doc["poses"], tracks, h.frame, near)
+            ft = tracks
+            if fill:
+                ft = fill_at_hit(doc["poses"], tracks, h.frame, near, doc["video"]["fps"])
+            cands = candidates(doc["poses"], ft, h.frame, near)
             if len(cands) != 2:
                 continue
             if clicks:
-                num = clicked_number(doc["poses"], tracks, pf, clicks.get(str(h.frame)))
+                num = clicked_number(doc["poses"], ft, pf, clicks.get(str(h.frame)))
                 hit = [k == num for k in cands]
             else:
                 hit = [names.of(k, h.frame) == h.player_id for k in cands]
             if sum(hit) != 1:
                 continue
-            xs.append(pair_inputs(doc, tracks, cands, h.frame, pf))
+            xs.append(pair_inputs(doc, ft, cands, h.frame, pf))
             ys.append(hit.index(True))
     return xs, ys
 
@@ -152,10 +165,14 @@ def train(xs: np.ndarray, ys: np.ndarray, args, device: str) -> WhoNet:
     return net
 
 
-def test(net: WhoNet, device: str, outputs: str) -> None:
+def test(net: WhoNet, device: str, outputs: str, fill: bool = True) -> None:
+    """Prints the funnel of all labelled bench hits: not found, hitter not followed at the
+    hit, partner picked, right person but wrong name, right. A hitter counts as followed when
+    the person you clicked has one of the two candidate numbers; with `fill`, numbers the
+    follower left unused around the hit are filled in first (fill_at_hit)."""
     det = HitNet.load(ROOT / "weights" / "hit_detect.pt", device)
     t = dict.fromkeys(
-        ("found", "model", "wrist", "cap", "clicked", "model_c", "wrist_c", "look"), 0
+        ("labelled", "found", "followed", "person", "wrist", "named", "stretch"), 0
     )
     for lab in sorted((BENCH / "labels").glob("[0-9]*.json")):
         fj = BENCH / "outputs" / outputs / lab.stem / "frames.json"
@@ -170,65 +187,61 @@ def test(net: WhoNet, device: str, outputs: str) -> None:
         windows = [(r.hits[0].frame - lead, r.end_frame) for r in labels.rallies]
         found = [h for h in found if any(a <= h[0] <= b for a, b in windows)]
         truth = c["hits_who"]
+        t["labelled"] += len(truth)
         m = match_frames(
             [f for f, _ in truth], [h[0] for h in found], max(1, round(HIT_TOL_S * fps))
         )
-        poses, tracks = doc["poses"], c["tracks"]
+        poses = doc["poses"]
         pf = np.array([p["frame"] for p in poses])
         names = Names(lab.stem, labels)
-        items = []  # for naming the picked hitter by look
-        clicks = {}
-        if (HITTERS / f"{lab.stem}.json").exists():
-            clicks = json.loads((HITTERS / f"{lab.stem}.json").read_text())["hitters"]
+        items = []  # right-person hits, for naming the picked hitter by look
+        clicks = json.loads((HITTERS / f"{lab.stem}.json").read_text())["hitters"]
         for i, j in m:
             f, near = found[j][0], found[j][1]
             player = truth[i][1]
             t["found"] += 1
+            tracks = c["tracks"]
+            if fill:
+                tracks = fill_at_hit(poses, tracks, f, near, fps)
             cands = candidates(poses, tracks, f, near)
-            if len(cands) != 2:
+            num = clicked_number(poses, tracks, pf, clicks.get(str(truth[i][0])))
+            if len(cands) != 2 or num not in cands:
                 continue
+            t["followed"] += 1
             pair = pair_inputs(doc, tracks, cands, f, pf)
             pick = cands[net.pick(pair, device)]
             wrist = cands[int(np.argmax(pair[:, -1]))] if pair[:, -1].any() else None
-            t["model"] += names.of(pick, f) == player
-            t["wrist"] += wrist is not None and names.of(wrist, f) == player
-            t["cap"] += any(names.of(k, f) == player for k in cands)
+            t["wrist"] += wrist == num
+            if pick != num:
+                continue
+            t["person"] += 1
             r = min(int(np.searchsorted(names.ends, f)), len(names.ends) - 1)
             team = {names.pairings[r].get(int(k)) for k in cands} - {None}
-            items.append((player, team, hitter_boxes(poses, tracks, pf, pick, f)))
-            ck = clicks.get(str(truth[i][0]))
-            if ck:  # the person you clicked, as a followed number
-                pi = int(np.argmin(np.abs(pf - ck["frame"])))
-                pj = next(
-                    (
-                        q
-                        for q, p in enumerate(poses[pi]["people"])
-                        if p["box"] == ck["box"]
-                    ),
-                    None,
-                )
-                num = tracks[pi].get(pj)
-                if num is not None:
-                    t["clicked"] += 1
-                    t["model_c"] += pick == num
-                    t["wrist_c"] += wrist == num
-        t["look"] += name_by_look(lab.stem, doc, labels, tracks, names, items, device)
-    n = t["found"]
-    pct = lambda a, b: f"{a / b:5.1%} ({a}/{b})" if b else "  -  "
-    print(f"\nWho hit, of the {n} bench hits the hit detector found")
-    print(f"  which-of-2 model                 {pct(t['model'], n)}")
-    print(f"  nearest wrist                    {pct(t['wrist'], n)}")
-    print(f"  which-of-2, named by look        {pct(t['look'], n)}")
-    print(f"  best possible with these names   {pct(t['cap'], n)}")
-    if t["clicked"]:
-        c_ = t["clicked"]
-        print(f"\nAgainst the person you clicked ({c_} hits so far; no names involved)")
-        print(f"  which-of-2 model                 {pct(t['model_c'], c_)}")
-        print(f"  nearest wrist                    {pct(t['wrist_c'], c_)}")
-        print(f"  which-of-2, counting the {n - c_} hits whose hitter isn't followed as wrong: "
-              f"{pct(t['model_c'], n)}")  # fmt: skip
+            items.append((player, team, hitter_boxes(poses, tracks, pf, pick, f), r, pick, f))
+        c_ = c["tracks"]
+        serve_near = []  # the hit detector's side of the hit found at each serve (if any)
+        for r_ in labels.rallies:
+            near_f = [h for h in found if abs(h[0] - r_.hits[0].frame) <= HIT_TOL_S * fps]
+            serve_near.append(near_f[0][1] if near_f else None)
+        got = name_by_look(lab.stem, doc, labels, c_, names, items, device, serve_near)
+        t["named"] += got["look"]
+        t["stretch"] += got["stretch"]
+    n, fo, pe, na = t["labelled"], t["found"], t["followed"], t["person"]
+    print(f"\nAll {n} labelled bench hits")
+    print(f"  {n - fo:4d}  not found by the hit detector")
+    print(f"  {fo - pe:4d}  hitter not followed at the hit")
+    print(f"  {pe - na:4d}  partner picked")
+    for key, how in (("named", "hit pictures vs looks of the saved names"),
+                     ("stretch", "stretches named by look (clearshot.stretches)")):  # fmt: skip
+        print(f"  naming: {how}")
+        print(f"    {na - t[key]:4d}  right person, wrong name")
+        print(f"    {t[key]:4d}  right  ({t[key] / n:.1%})")
+    print(f"  (nearest wrist instead of the which-of-2 model: right person {t['wrist']} of {pe})")
 
 
+STRETCH_LOOK = ROOT / "weights" / "look_hit_nr.pt"  # look model trained on the hitter clicks
+SERVE_REACH_S = 0.25  # pictures this close to a serve vote on the names
+LOOK = ROOT / "weights" / "look_a.pt"  # the look model the naming starts from (--look)
 HIT_POSES = 2  # body-point frames either side of the hit to take pictures of the hitter
 
 
@@ -263,14 +276,17 @@ def hitter_boxes(poses, tracks, pf, number: int, f: int) -> list[tuple[int, list
     return out
 
 
-def name_by_look(clip, doc, labels, tracks, names, items, device) -> int:
-    """How many picked hitters get the right name when named by look: the look model learns
-    the match (as in steps 1-5), each name's look is the average fingerprint of all pictures
-    the saved names give it, and the hitter's pictures around the hit go to the closer of the
-    two names of the hitting team."""
+def name_by_look(clip, doc, labels, tracks, names, items, device, serve_near) -> dict[str, int]:
+    """How many picked hitters get the right name, named two ways after the look model learns
+    the match (as in steps 1-5):
+      look     each name's look is the average fingerprint of all pictures the saved names
+               give it; the hitter's pictures around the hit go to the closer of the two names
+               of the hitting team.
+      stretch  clearshot.stretches: the hitter's name in their stretch of the rally, the
+               names passed along from the serve by comparing pictures at each break."""
     import cv2
 
-    net = LookNet.load(ROOT / "weights" / "look_a.pt", device)
+    net = LookNet.load(LOOK, device)
     rallies = [(r.hits[0].frame, r.end_frame) for r in labels.rallies]
     crops, meta = load_crops(clip)
     learned, _ = learn_match(
@@ -282,6 +298,14 @@ def name_by_look(clip, doc, labels, tracks, names, items, device) -> int:
         rally_sides(doc["poses"], tracks, rallies),
     )
     fp = learned.fingerprints(crops, device)
+    sts = stretches.cut(doc["poses"], tracks, rallies, rally_sides(doc["poses"], tracks, rallies))
+    dense, dmeta = load_crops(f"dense_{clip}")  # look_crops.py --per-s 12 --prefix dense_
+    fps = doc["video"]["fps"]
+    stretches.chain_names(
+        sts, doc["poses"], LookNet.load(STRETCH_LOOK, device).fingerprints(dense, device), dmeta,
+        names.pairings, [a for a, _ in rallies], SERVE_REACH_S * fps,
+        [None if n is None else bool(n) for n in serve_near],
+    )  # fmt: skip
     by_name: dict[int, list] = {}
     for c_, (r, k, _) in enumerate(meta):
         g = names.pairings[r].get(int(k))
@@ -289,7 +313,7 @@ def name_by_look(clip, doc, labels, tracks, names, items, device) -> int:
             by_name.setdefault(g, []).append(fp[c_])
     looks = {g: np.mean(v, axis=0) for g, v in by_name.items()}
     want: dict[int, list] = {}
-    for n_, (_, _, boxes) in enumerate(items):
+    for n_, (_, _, boxes, *_) in enumerate(items):
         for f, b in boxes:
             want.setdefault(f, []).append((n_, b))
     pics: dict[int, list] = {}
@@ -316,7 +340,11 @@ def name_by_look(clip, doc, labels, tracks, names, items, device) -> int:
         f += 1
     cap.release()
     right = 0
-    for n_, (player, team, _) in enumerate(items):
+    by_stretch = sum(
+        names.to_label.get(stretches.name_at(sts, doc["poses"], r, k, f)) == player
+        for player, _, _, r, k, f in items
+    )
+    for n_, (player, team, *_) in enumerate(items):
         if n_ not in pics:
             continue
         v = learned.fingerprints(np.array(pics[n_]), device).mean(0)
@@ -324,10 +352,11 @@ def name_by_look(clip, doc, labels, tracks, names, items, device) -> int:
         if options:
             g = min(options, key=lambda g: cosine(v, looks[g]))
             right += names.to_label.get(g) == player
-    return right
+    return {"look": right, "stretch": by_stretch}
 
 
 def main() -> None:
+    global LOOK
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -342,15 +371,21 @@ def main() -> None:
         "--names", dest="clicks", action="store_false",
         help="learn the hitter from the saved player names instead of your hitter clicks",
     )  # fmt: skip
+    ap.add_argument(
+        "--no-fill", dest="fill", action="store_false",
+        help="don't fill in the hitting side's missing players around each hit",
+    )  # fmt: skip
+    ap.add_argument("--look", type=Path, default=LOOK, help="look model to name players with")
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_who.pt")
     args = ap.parse_args()
+    LOOK = args.look
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if args.load:
         net = WhoNet.load(args.save, device)
     else:
         xs, ys = [], []
         for lab in sorted((TRAIN / "labels").glob("BR*.json")):
-            x, y = examples(lab.stem, args.clicks)
+            x, y = examples(lab.stem, args.clicks, args.fill)
             xs += x
             ys += y
             print(f"  {lab.stem}: {len(x)} usable hits", flush=True)
@@ -359,7 +394,7 @@ def main() -> None:
         net = train(xs_a, ys_a, args, device)
         net.save(args.save)
         print(f"saved {args.save}")
-    test(net, device, args.outputs)
+    test(net, device, args.outputs, args.fill)
 
 
 if __name__ == "__main__":

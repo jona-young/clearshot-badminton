@@ -71,6 +71,63 @@ def candidates(poses: list[dict], tracks: list[dict], f: int, near: bool) -> lis
     return out[:2]
 
 
+SIDE_S = 2.0  # a side's two numbers: the two followed most on it within this many seconds
+FILL_GATE_M = 1.0  # a missing player may be this far from where they were last followed ...
+FILL_SPEED_MS = 5.0  # ... plus this much per second since then
+FILL_MAX_M = 4.0
+
+
+def fill_at_hit(
+    poses: list[dict], tracks: list[dict], f: int, near: bool, fps: float
+) -> list[dict]:
+    """The tracks with the hitting side's missing players filled in around a hit at frame f.
+
+    The follower sometimes leaves a player's number unused for a moment around a hit (a lunge
+    or jump moved them too far, too fast). Here, on each body-point frame within WINDOW_S
+    (plus NEARBY_POSES frames) of the hit, a number of that side that nobody has is given to
+    the person not followed on that frame, on that side of the net, standing nearest to where
+    that number was followed closest in time (within FILL_GATE_M + FILL_SPEED_MS per second).
+    Only those frames change, in a copy; the follower's own numbers are never changed."""
+    pf = np.array([p["frame"] for p in poses])
+    span = np.flatnonzero(np.abs(pf - f) <= SIDE_S * fps)
+    count: dict[int, int] = {}
+    for i in span:
+        for j, k in tracks[i].items():
+            if (poses[i]["people"][j]["foot_m"][1] < 0) == near:
+                count[k] = count.get(k, 0) + 1
+    side = sorted(count, key=count.get, reverse=True)[:2]
+    seen = {k: np.array([i for i in span if k in tracks[i].values()]) for k in side}
+    i0 = int(np.argmin(np.abs(pf - f)))
+    reach = round(WINDOW_S * fps / max(np.median(np.diff(pf)), 1)) + NEARBY_POSES
+    out = list(tracks)
+    for i in range(max(i0 - reach, 0), min(i0 + reach + 1, len(poses))):
+        missing = [k for k in side if k not in tracks[i].values() and len(seen[k])]
+        if not missing:
+            continue
+        people = poses[i]["people"]
+        free = [
+            j for j, q in enumerate(people)
+            if j not in tracks[i] and q.get("foot_m") is not None
+            and (q["foot_m"][1] < 0) == near
+        ]  # fmt: skip
+        pairs = []
+        for k in missing:
+            last = seen[k][np.argmin(np.abs(seen[k] - i))]
+            j_last = next(j for j, kk in tracks[last].items() if kk == k)
+            at = np.asarray(poses[last]["people"][j_last]["foot_m"], float)
+            gate = min(FILL_GATE_M + FILL_SPEED_MS * abs(pf[i] - pf[last]) / fps, FILL_MAX_M)
+            for j in free:
+                d = float(np.linalg.norm(np.asarray(people[j]["foot_m"], float) - at))
+                if d <= gate:
+                    pairs.append((d, k, j))
+        new = dict(tracks[i])
+        for _, k, j in sorted(pairs):
+            if k not in new.values() and j not in new:
+                new[j] = k
+        out[i] = new
+    return out
+
+
 def clues(doc: dict, tracks: list[dict], number: int, f: int, pose_frames=None) -> np.ndarray:
     """K x len(CLUES) for one followed player around a hit at frame f."""
     poses = doc["poses"]

@@ -93,7 +93,9 @@ def train(
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=5e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.iters)
     for it in range(1, args.iters + 1):
-        picks = [grps[g] for g in rng.choice(len(grps), args.rallies, replace=False)]
+        picks = []
+        if grps:
+            picks = [grps[g] for g in rng.choice(len(grps), args.rallies, replace=False)]
         if named:  # whole matches: the same player across rallies is one person
             k = min(args.matches, len(named))
             picks += [named[g] for g in rng.choice(len(named), k, replace=False)]
@@ -259,6 +261,16 @@ def main() -> None:
         help="also learn from the server clicks: one player across all rallies of a match",
     )  # fmt: skip
     ap.add_argument(
+        "--hitters", action="store_true",
+        help="also learn from the hitter clicks (bench/hitter_crops.py): one player's pictures "
+        "at their hits are one person all match",
+    )  # fmt: skip
+    ap.add_argument(
+        "--no-rallies", dest="use_rallies", action="store_false",
+        help="don't learn from 'same number in a rally = same person' (partners' numbers can "
+        "swap mid-rally)",
+    )  # fmt: skip
+    ap.add_argument(
         "--matches", type=int, default=4, help="whole matches per training step"
     )
     ap.add_argument("--seed", type=int, default=0)
@@ -286,19 +298,28 @@ def main() -> None:
         where = {n: (fj, lab) for n, fj, lab in clips}
         for name in args.train:
             c, m = load_crops(name)
-            grps += groups(m, off)
+            if args.use_rallies:
+                grps += groups(m, off)
             if args.clicks:
                 named += named_groups(name, *where[name], m, off)
             all_crops.append(c)
             off += len(c)
+            if args.hitters:
+                c, m = load_crops(f"hitters_{name}")
+                g = [np.flatnonzero(m[:, 0] == p) + off for p in (1, 2, 3, 4)]
+                g = [ix for ix in g if len(ix) >= 4]
+                if len(g) >= 2:
+                    named.append(g)
+                all_crops.append(c)
+                off += len(c)
         crops = np.concatenate(all_crops)
         print(
             f"training on {', '.join(args.train)}: {len(crops)} pictures, {len(grps)} rallies"
         )
-        if args.clicks:
-            print(f"  with the server clicks of {len(named)} matches")
+        if args.clicks or args.hitters:
+            print(f"  with {len(named)} groups of named players (whole matches)")
         net = train(crops, grps, args, device, named)
-        net.save(args.save, trained_on=args.train, clicks=args.clicks)
+        net.save(args.save, trained_on=args.train, clicks=args.clicks, hitters=args.hitters)
         print(f"saved {args.save}")
 
     print("\nServers and partners (from your clicks) whose name holds all match")

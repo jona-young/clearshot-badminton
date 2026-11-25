@@ -34,6 +34,7 @@ class Part(StrEnum):
     shuttle = "shuttle"  # the shuttle on every rally frame
     players = "players"  # player boxes
     serves = "serves"  # only each rally's serve and end (training labels in train/labels/)
+    hits = "hits"  # every hit and rally end, no landings (training labels in train/labels/)
 
 
 class Camera(StrEnum):
@@ -117,7 +118,8 @@ class ClipLabels(_Strict):
     """What was labelled. An events-only clip (hits, rally ends, landings) has no shuttle points
     and no player boxes, and bench reports those metrics as not labelled. A serves-only match
     has just one hit per rally, the serve, plus the rally end: it says when play is live, for
-    training, and can't be benchmarked (its other hits weren't labelled)."""
+    training, and can't be benchmarked (its other hits weren't labelled). A hits-only match adds
+every hit after the serve, still without landings, for training a hit detector."""
     rallies: list[Rally]
     shuttle: list[Annotated[list[float], Field(min_length=3, max_length=3)]]
     """[frame, x_px, y_px] for every frame the match shuttle is visible. A rally frame that is
@@ -131,11 +133,12 @@ class ClipLabels(_Strict):
         want = 2 if self.clip.format == Format.singles else 4
         if len(ids) != len(self.players) or len(ids) != want:
             raise ValueError(f"{self.clip.format} needs {want} distinct player ids")
-        if (Part.events in self.parts) == (Part.serves in self.parts):
-            raise ValueError("parts must include exactly one of events and serves")
+        if sum(p in self.parts for p in (Part.events, Part.serves, Part.hits)) != 1:
+            raise ValueError("parts must include exactly one of events, serves and hits")
+        for only in (Part.serves, Part.hits):
+            if only in self.parts and set(self.parts) != {only}:
+                raise ValueError(f"a {only}-only match has no other parts")
         if Part.serves in self.parts:
-            if set(self.parts) != {Part.serves}:
-                raise ValueError("a serves-only match has no other parts")
             if bad := [i for i, r in enumerate(self.rallies) if len(r.hits) != 1]:
                 raise ValueError(f"serves-only: rallies {bad} need exactly one hit, the serve")
         if Part.shuttle not in self.parts and self.shuttle:
@@ -150,6 +153,8 @@ class ClipLabels(_Strict):
             hf = [h.frame for h in r.hits]
             if hf != sorted(hf) or hf[0] <= prev_end or r.end_frame < hf[-1] or r.end_frame >= n:
                 raise ValueError(f"rally {i}: frames out of order or outside the clip")
+            if r.landing and Part.hits in self.parts:
+                raise ValueError(f"rally {i}: hits-only labels have no landings")
             if r.landing and not hf[-1] < r.landing.frame <= r.end_frame:
                 raise ValueError(f"rally {i}: landing must fall after the last hit, by end_frame")
             if bad := {h.player_id for h in r.hits} - ids:

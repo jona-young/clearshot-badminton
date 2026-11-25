@@ -25,3 +25,26 @@ Only two marks per rally: the serve and the rally end. Film as in docs/FILMING.m
 2. Build: `uv run --project pipeline python bench/build_labels.py m01 --serves-only --format doubles --gym <gym> --camera <baseline|corner>`.
    The first time, a window opens to click the court points on frame 0.
 3. Commit `train/labels/m01.json` and `train/labels/wip/m01.json`.
+
+## Labelling every hit (for the hit detector)
+
+Adds every hit after the serve to a match that already has its serves and rally ends.
+The code's own hits are shown as drafts, so most hits only need checking.
+
+1. Pre-fill (once, ~10 min per match; already done for BR01-08):
+   `uv run --project pipeline --extra cuda python bench/hit_prefill.py BR01`.
+   Writes draft hits to `labels/wip/hits/BR01.json`. It never overwrites an existing file.
+2. Label: `uv run --project pipeline python bench/hit_label.py BR01`.
+   It opens just before the first rally you haven't finished. Press **space** to play. It pauses
+   on each draft hit (orange on the timeline) and at the rally end.
+   - Draft right (frame and player): **Enter**.
+   - Draft a few frames off, or wrong player: step with **left / right** to the frame the racket
+     meets the shuttle, then **1-4**. This replaces the draft.
+   - Not a hit at all: **x**.
+   - A hit the code missed: pause there, step to the contact frame, **1-4**.
+   - Rally done: **c**. It goes on to the next rally.
+   Players are named as in the serve labels: team A (p1, p2) starts on the near side.
+3. Build: `uv run --project pipeline python bench/hit_label.py BR01 --build`.
+   It refuses while drafts are left or rallies aren't finished, and lists them.
+   It rewrites `labels/BR01.json` with every hit (the serves stay as they are).
+4. Commit `train/labels/BR01.json` and `train/labels/wip/hits/BR01.json`.

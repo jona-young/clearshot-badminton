@@ -300,8 +300,8 @@ def main() -> None:
     results = {}
     for video, label_path in clips:
         labels = load(label_path)
-        if Part.serves in labels.parts:
-            raise SystemExit(f"{label_path}: serves-only labels can't be benchmarked")
+        if Part.serves in labels.parts or Part.hits in labels.parts:
+            raise SystemExit(f"{label_path}: training labels (serves or hits only), not for bench")
         out_dir = out_root / labels.clip.name
         frames = out_dir / "frames.json"
         if args.outputs is None and (args.rerun or not frames.exists()):

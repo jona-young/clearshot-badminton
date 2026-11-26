@@ -1,0 +1,4 @@
+{
+ "about": "Bench clips that start mid-game with one team on an odd score and the other on an even one (as 1-0). Clips not listed start as 0-0 (both even or both odd). Found from the labelled servers and receivers: only this kind of start makes the serve rules agree with all of them (004 leaves 2 of 18 unexplained either way). Stands in for the starting score the app will ask for.",
+ "uneven": ["004", "006", "007", "008"]
+}

@@ -75,6 +75,7 @@ Code licence and weights licence are separate questions, and so is the licence o
 | ESLint, eslint-config-next | MIT | Lint |
 | json-schema-to-typescript | MIT | Schema → TS codegen |
 | Vitest | MIT | Unit tests |
+| Playwright (`@playwright/test`) and its Chromium download | Apache-2.0 (Chromium: BSD-3-Clause and others) | Browser tests | Browser lives in `~/.cache/ms-playwright`, not in git or the shipped site |
 | pnpm | MIT | Package manager |
 
 ## Planned (from docs/PLAN.md): verify the license of code **and weights** before adding

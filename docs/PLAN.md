@@ -34,7 +34,7 @@ Steps 5–7 are the owner's (manual); steps 8–9 are built by Claude Code and c
 
 v1 turns one fixed-camera video of a badminton match into an interactive 3D court replay with shuttle height, speed, landing spots and footwork heatmaps. It serves two customers: clubs and coaches, who pay the most, and individual players, who bring volume and word of mouth.
 
-- **Clubs and coaches:** clubs and academies, priced per club by video hours with unlimited coach seats, at about $99–399 per month.
+- **Clubs and coaches:** clubs and academies, priced per club by video hours with unlimited coach seats, at about $80–595 per month.
 - **Individual players:** recreational and competitive players who want to see their own game, with no fixed commitment: free to start, then pay per match or a low monthly plan.
 - **Input:** a phone on a tripod, 3–4 m high, behind one baseline, filming a busy multi-court gym.
 - **v1 output:** a shareable link to a 3D rally replay, per-shot height, speed and landing spot, plus player footwork trails and heatmaps.
@@ -44,31 +44,32 @@ v1 turns one fixed-camera video of a badminton match into an interactive 3D cour
 
 ### Pricing strategy
 
-A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Each match costs about $0.30–0.50 to process and store for 30 days, so even low prices keep healthy margins.
+A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Prices aim for a 60% gross margin (the share of each sale left after the cost of running the service), the norm for GPU-heavy products. A 20-minute match costs about $0.49 to process and store for 30 days; see Cost estimates.
 
 | Tier | Price (USD) | For | Includes |
 | --- | --- | --- | --- |
 | Free | $0 | Curious players | 2 matches/month, 7-day video, watermarked share links |
-| Pay per match | \~$2–3/match, or 5 for $10 | Occasional players | Full replay, 30-day video, credits never expire |
-| Player | \~$8/month or $60/year | Regular players, 1–2 sessions a week | \~12 matches/month, full stats, progress over time |
-| Club Small | \~$99/month | Small clubs | \~20 video hours/month, unlimited coaches |
-| Club Medium | \~$199/month | Mid-size clubs | \~60 video hours/month, unlimited coaches |
-| Club Large | \~$399/month | Academies, large clubs | \~150 video hours/month, unlimited coaches |
+| Pay per match | \~$2.15/match, or 5 for \~$7.50 | Occasional players | Full replay, 30-day video, credits never expire |
+| Player | \~$17/month or $170/year | Regular players, 1–2 sessions a week | \~12 matches/month, full stats, progress over time |
+| Club Small | \~$80/month | Small clubs | \~20 video hours/month, unlimited coaches |
+| Club Medium | \~$240/month | Mid-size clubs | \~60 video hours/month, unlimited coaches |
+| Club Large | \~$595/month | Academies, large clubs | \~150 video hours/month, unlimited coaches |
 
-- **Clubs pay by video hours, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge about $2–3 per extra hour or prompt an upgrade; never block uploads mid-season.
+- **Clubs pay by video hours, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge about $4 per extra hour or prompt an upgrade; never block uploads mid-season.
+- **Sell matches in packs:** Stripe takes 2.9% + $0.30 per payment, which is 17% of a single $2.15 match but under 7% in a 5-pack.
 - **One upload, four players:** in doubles, one person pays and all four get the replay, which is the main growth loop.
 - **Club perk:** members of a paying club get Player access free or discounted.
 - **Sell on the web, not through iOS in-app purchases:** Apple's 15–30% cut would erase the Player tier's margin.
 - **Retention:** raw video is deleted after 30 days on base plans (longer archives on higher tiers). With consent in the terms, a curated set of hard-case clips is kept for training, and match JSON (trajectories, pose) is kept forever.
-- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay justifies $8 for regulars.
+- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay has to justify $17 for regulars, more than twice what 2D apps charge.
 
 ## System architecture
 
-The browser uploads video straight to storage, a queued GPU job runs the whole pipeline, and only a small JSON file comes back for the 3D viewer.
+The browser uploads video straight to storage, a queued GPU job finds the players, poses and shuttle, a CPU-only job then finds the hits and fits the 3D flights, and only a small JSON file comes back for the 3D viewer.
 
 &#91;embedded content: system architecture · upload to replay\]
 
-The GPU worker is the only expensive part, and it runs only while a match is being processed.
+The GPU worker is the most expensive part, so it runs only for the GPU work and hands off to the cheaper CPU worker.
 
 ## ML pipeline
 
@@ -101,6 +102,7 @@ The stack is serverless wherever possible, so you pay almost nothing while traff
 | Video storage | Cloudflare R2 | No egress fees; direct browser uploads via presigned URLs |
 | Job queue | Supabase queue or Inngest | Upload triggers a processing job, with retries and status |
 | GPU processing | RunPod Serverless or Modal, Docker image of the pipeline | Per-second billing, scales to zero |
+| CPU processing | RunPod Serverless CPU worker, same Docker image | Hits and 3D fit at CPU prices instead of GPU prices |
 | Results | Match JSON in R2, metadata in Postgres | Small, cacheable, shareable by link |
 | Payments | Stripe Billing | Club subscriptions, seats, usage caps |
 | Monitoring | Sentry + pipeline logs per job | See which videos fail and why |
@@ -129,18 +131,33 @@ For the 3D fit, also build a synthetic set: simulate thousands of shots, project
 
 ## Cost estimates
 
-Running costs are roughly $50–200 per month at launch. GPU processing is the main variable cost at about $0.20–0.40 per one-hour match. That per-match figure is an estimate to confirm by benchmarking your own pipeline.
+Measured on the RTX 4070 (BR10, BR11, 2026-11-25), the pipeline takes 3.3× the video's length: a 20-minute video takes about 66 minutes. About 20 minutes of that is GPU work (finding players, poses and the shuttle). The other 45 minutes is the hits and 3D fit step, which uses only the CPU. So each match runs on two machines: a GPU worker for the GPU work, then a CPU-only worker for the hits and 3D fit. Figures below assume 500 videos a month, a 16 GB serverless GPU at $0.58/hr (RunPod A4000/A4500/RTX 4000/RTX 2000 tier, [pricing](https://www.runpod.io/pricing) read 2026-11-26; the pipeline fits in the 4070's 12 GB, and RunPod may hand out a card slower than the 4070, so benchmark one match on the 16 GB and 24 GB tiers) and a CPU worker at about $0.13/hr; confirm both prices before launch.
 
 | Item | Estimate (USD) | Notes |
 | --- | --- | --- |
-| GPU per match | $0.20–0.40 | 15–30 GPU-minutes on a 24 GB-class serverless GPU at about $0.69/hr ([source](https://gpuperhour.com/blog/serverless-gpu-pricing)) |
-| Video storage | \~$0.015/GB-month | R2; delete raw video after 30–60 days, keep JSON |
-| Hosting, database, auth | $25–75/month | Vercel + Supabase paid tiers |
-| Domain, email, Sentry | $10–30/month |  |
+| GPU, 20-min match | \~$0.19 | 20 min at $0.58/hr; \~$0.15 for a 15-min match |
+| CPU, 20-min match | \~$0.10 | 45 min of hits and 3D fit at \~$0.13/hr; \~$0.07 for a 15-min match |
+| Video storage | \~$0.04/match | \~2.6 GB per 20 min at 1080p 60 fps; R2 at $0.015/GB-month, no download fees |
+| Vercel Pro | $20/month | Hosting |
+| Supabase Pro | $25/month | Auth + database |
+| Sentry | \~$26/month | Error logging |
+| Domain, email | \~$10/month |  |
+| Stripe | 2.9% + $0.30 per payment |  |
 | Labeling tools | $0 | Self-hosted CVAT |
 | Training | $0–100/month | Local GPU; occasional cloud runs |
 
-At 100 clubs on $99/month with about 30 matches each, revenue is about $9,900/month against roughly $900–1,500 in infrastructure costs.
+**Cost per match and per video hour**
+
+| | Cost | Price at 60% margin |
+| --- | --- | --- |
+| 15-min match | $0.41 | \~$1.25 in a 5-pack, \~$1.90 alone |
+| 20-min match | $0.49 | \~$1.50 in a 5-pack, \~$2.15 alone |
+| Video hour | \~$1.47 | \~$4.00 |
+
+- **Why two machines:** running everything on one GPU machine (as on the local desktop) means paying GPU prices for 45 minutes of CPU-only work. That would raise a 20-minute match to \~$0.84 and a video hour to \~$2.51.
+- **Break-even:** fixed bills are about $80/month. Each 20-minute match sold in a 5-pack leaves about $1.07 after its own costs, so about 75 paid matches a month cover the bills. Each free player using both free matches costs about $0.66/month.
+
+At 100 clubs on Club Small with about 30 twenty-minute matches each (10 video hours), revenue is about $8,000/month against roughly $1,350 in costs.
 
 ## First 30 days after validation
 

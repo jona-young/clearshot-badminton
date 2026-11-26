@@ -248,6 +248,14 @@ After session 2, check Gate 0 in the build phases: if stock tracking is usable o
 
 **Gate 0 passed (Nov 15, 2026):** on the first club video (001-AL, doubles), stock TrackNetV3 found the on-court shuttle roughly 70–78% of the time by eye, and coaches who saw the annotated video and 3D replay are interested. Sessions 1–4 are done; next are the benchmark clips and labels, `bench.py`, and the crude end-to-end pipeline.
 
+## Cool features (later, not core)
+
+Nice to have, not needed for launch. Most need a model that can tell shot types apart (clear, drop, smash, net shot, drive, lift, serve) and record what the player chose to do in each spot.
+
+- [ ] **Shot quality rating.** Score each shot on things we can measure, for example: speed, how steep it comes down, how close it lands to the lines, and how high it crosses the net (lower is usually better for attacking shots). Example: a smash at 250 km/h that lands 30 cm inside the sideline scores higher than one at 180 km/h landing mid-court.
+- [ ] **Player rating, like chess Elo.** Elo is a number that goes up when you beat someone and down when you lose, more if the opponent was rated higher than you. Here it could be based on rallies won plus shot quality, so players can compare across clubs and track progress over a season.
+- [ ] **Player type and profile.** From many shots, describe how someone plays: attacking or defensive, likes the net or the back, which shots they choose under pressure. List strengths (for example "wins 70% of rallies where they get to smash") and weaknesses (for example "backhand clears from the back corner land short 60% of the time").
+
 ## What's missing from planning
 
 The biggest gaps aren't technical. They're customer validation, consent and privacy, and a defined accuracy bar.

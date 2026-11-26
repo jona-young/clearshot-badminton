@@ -57,6 +57,15 @@ Code licence and weights licence are separate questions, and so is the licence o
 | @react-three/drei | MIT | R3F helpers (orbit controls etc.) |
 | Tailwind CSS | MIT | Styling |
 | Geist, Geist Mono fonts (via `next/font/google`) | SIL OFL-1.1 | Typography (self-hosted at build) | Standard open font license, allows commercial use and embedding; not MIT/Apache/BSD, so swap it if the rule is meant strictly |
+| shadcn/ui components (copied into `src/components/ui/`) | MIT | Buttons, cards, accordion, form fields, menu sheet | Copied source, not a package; `shadcn` package also supplies `shadcn/tailwind.css` |
+| Magic UI components (copied into `src/components/ui/`) | MIT | Blur fade, dot pattern, border beam, number ticker, shiny text | Copied source from magicui.design |
+| @base-ui/react | MIT | Accessible primitives under the shadcn components | |
+| class-variance-authority | Apache-2.0 | Component style variants | |
+| cn | MIT | Class-name merging (`cn()`) | From the shadcn-ui org |
+| tw-animate-css | MIT | Tailwind animation classes | |
+| motion | MIT | Animations used by Magic UI | |
+| lucide-react | ISC | Icons | ISC is MIT-equivalent in practice (same permissions, shorter text); not literally MIT/Apache/BSD, so swap it if the rule is meant strictly |
+| react-markdown, remark-gfm | MIT | Show docs/FILMING.md on the filming guide page | |
 
 ## Web (TypeScript): build and dev only
 
@@ -65,6 +74,8 @@ Code licence and weights licence are separate questions, and so is the licence o
 | TypeScript | Apache-2.0 | Compiler |
 | ESLint, eslint-config-next | MIT | Lint |
 | json-schema-to-typescript | MIT | Schema → TS codegen |
+| Vitest | MIT | Unit tests |
+| Playwright (`@playwright/test`) and its Chromium download | Apache-2.0 (Chromium: BSD-3-Clause and others) | Browser tests | Browser lives in `~/.cache/ms-playwright`, not in git or the shipped site |
 | pnpm | MIT | Package manager |
 
 ## Planned (from docs/PLAN.md): verify the license of code **and weights** before adding

@@ -42,3 +42,7 @@ next-env.d.ts
 
 # copied from ../shared/examples by scripts/sync-examples.mjs
 /public/examples/
+
+# Playwright output
+/test-results/
+/playwright-report/

@@ -1,0 +1,986 @@
+{
+ "kind": "clearshot.train.hit_moments",
+ "version": 1,
+ "clip": "BR12",
+ "fps": 30.0,
+ "moments": [
+  {
+   "kind": "sure",
+   "start": 0,
+   "end": 49,
+   "status": "unclear",
+   "hits": [
+    [
+     18,
+     "near"
+    ],
+    [
+     32,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "serve",
+   "start": 520,
+   "end": 580,
+   "status": "unclear",
+   "hits": [
+    [
+     528,
+     "near"
+    ],
+    [
+     551,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "unsure",
+   "start": 681,
+   "end": 741,
+   "status": "unclear",
+   "hits": [
+    [
+     700,
+     "near"
+    ],
+    [
+     733,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "no_box",
+   "start": 779,
+   "end": 839,
+   "status": "unclear",
+   "hits": [
+    [
+     782,
+     "far"
+    ],
+    [
+     813,
+     "near"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "unsure",
+   "start": 1220,
+   "end": 1280,
+   "status": "unclear",
+   "hits": [],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "hidden",
+   "start": 1918,
+   "end": 1978,
+   "status": "unclear",
+   "hits": [
+    [
+     1921,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "unsure",
+   "start": 2500,
+   "end": 2560,
+   "status": "unclear",
+   "hits": [
+    [
+     2508,
+     "near"
+    ],
+    [
+     2544,
+     "far"
+    ],
+    [
+     2556,
+     "near"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "hidden",
+   "start": 2612,
+   "end": 2672,
+   "status": "unclear",
+   "hits": [
+    [
+     2612,
+     "near"
+    ],
+    [
+     2662,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "hidden",
+   "start": 2772,
+   "end": 2832,
+   "status": "unclear",
+   "hits": [
+    [
+     2777,
+     "far"
+    ],
+    [
+     2818,
+     "near"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "unsure",
+   "start": 3256,
+   "end": 3316,
+   "status": "unclear",
+   "hits": [],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "serve",
+   "start": 3398,
+   "end": 3458,
+   "status": "unclear",
+   "hits": [
+    [
+     3410,
+     "near"
+    ],
+    [
+     3429,
+     "far"
+    ]
+   ],
+   "drafts": [],
+   "note": "camera moved: court lines wrong before 1:53"
+  },
+  {
+   "kind": "hidden",
+   "start": 4079,
+   "end": 4139,
+   "status": "done",
+   "hits": [
+    [
+     4126,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 4821,
+   "end": 4881,
+   "status": "done",
+   "hits": [
+    [
+     4833,
+     "near"
+    ],
+    [
+     4851,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 4950,
+   "end": 5010,
+   "status": "done",
+   "hits": [
+    [
+     4953,
+     "far"
+    ],
+    [
+     4981,
+     "near"
+    ],
+    [
+     5007,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 5940,
+   "end": 6000,
+   "status": "done",
+   "hits": [
+    [
+     5946,
+     "near"
+    ],
+    [
+     5969,
+     "far"
+    ],
+    [
+     6000,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 6001,
+   "end": 6061,
+   "status": "done",
+   "hits": [
+    [
+     6013,
+     "far"
+    ],
+    [
+     6034,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 7740,
+   "end": 7800,
+   "status": "done",
+   "hits": [
+    [
+     7760,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 8402,
+   "end": 8462,
+   "status": "done",
+   "hits": [
+    [
+     8432,
+     "near"
+    ],
+    [
+     8453,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 8510,
+   "end": 8570,
+   "status": "done",
+   "hits": [
+    [
+     8520,
+     "far"
+    ],
+    [
+     8553,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 9048,
+   "end": 9108,
+   "status": "done",
+   "hits": [
+    [
+     9090,
+     "near"
+    ],
+    [
+     9102,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 10160,
+   "end": 10220,
+   "status": "done",
+   "hits": [
+    [
+     10210,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 10283,
+   "end": 10343,
+   "status": "done",
+   "hits": [
+    [
+     10285,
+     "far"
+    ],
+    [
+     10310,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 10836,
+   "end": 10896,
+   "status": "done",
+   "hits": [
+    [
+     10839,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 11794,
+   "end": 11854,
+   "status": "done",
+   "hits": [
+    [
+     11822,
+     "near"
+    ],
+    [
+     11839,
+     "far"
+    ],
+    [
+     11854,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 12107,
+   "end": 12167,
+   "status": "done",
+   "hits": [
+    [
+     12125,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 14139,
+   "end": 14199,
+   "status": "done",
+   "hits": [
+    [
+     14147,
+     "far"
+    ],
+    [
+     14168,
+     "near"
+    ],
+    [
+     14189,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 14608,
+   "end": 14668,
+   "status": "done",
+   "hits": [
+    [
+     14648,
+     "near"
+    ],
+    [
+     14668,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 14800,
+   "end": 14860,
+   "status": "done",
+   "hits": [],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 15275,
+   "end": 15335,
+   "status": "done",
+   "hits": [
+    [
+     15282,
+     "near"
+    ],
+    [
+     15296,
+     "far"
+    ],
+    [
+     15334,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 16354,
+   "end": 16414,
+   "status": "done",
+   "hits": [
+    [
+     16362,
+     "near"
+    ],
+    [
+     16383,
+     "far"
+    ],
+    [
+     16405,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 17217,
+   "end": 17277,
+   "status": "done",
+   "hits": [
+    [
+     17272,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 17339,
+   "end": 17399,
+   "status": "done",
+   "hits": [
+    [
+     17355,
+     "near"
+    ],
+    [
+     17369,
+     "far"
+    ],
+    [
+     17389,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 19488,
+   "end": 19548,
+   "status": "done",
+   "hits": [
+    [
+     19542,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 19599,
+   "end": 19659,
+   "status": "done",
+   "hits": [
+    [
+     19621,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 19892,
+   "end": 19952,
+   "status": "done",
+   "hits": [
+    [
+     19952,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 20072,
+   "end": 20132,
+   "status": "done",
+   "hits": [
+    [
+     20093,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 20746,
+   "end": 20806,
+   "status": "done",
+   "hits": [
+    [
+     20775,
+     "far"
+    ],
+    [
+     20795,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 20874,
+   "end": 20934,
+   "status": "done",
+   "hits": [
+    [
+     20875,
+     "far"
+    ],
+    [
+     20928,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 21010,
+   "end": 21070,
+   "status": "done",
+   "hits": [],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 21424,
+   "end": 21484,
+   "status": "done",
+   "hits": [
+    [
+     21475,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 21764,
+   "end": 21824,
+   "status": "done",
+   "hits": [
+    [
+     21767,
+     "far"
+    ],
+    [
+     21803,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 22965,
+   "end": 23025,
+   "status": "done",
+   "hits": [
+    [
+     23006,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 23386,
+   "end": 23446,
+   "status": "done",
+   "hits": [
+    [
+     23402,
+     "far"
+    ],
+    [
+     23416,
+     "near"
+    ],
+    [
+     23431,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 23530,
+   "end": 23590,
+   "status": "done",
+   "hits": [
+    [
+     23551,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 23736,
+   "end": 23796,
+   "status": "done",
+   "hits": [
+    [
+     23737,
+     "near"
+    ],
+    [
+     23768,
+     "far"
+    ],
+    [
+     23779,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 24111,
+   "end": 24171,
+   "status": "done",
+   "hits": [
+    [
+     24126,
+     "near"
+    ],
+    [
+     24155,
+     "far"
+    ],
+    [
+     24170,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 25338,
+   "end": 25398,
+   "status": "done",
+   "hits": [
+    [
+     25348,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 25662,
+   "end": 25722,
+   "status": "done",
+   "hits": [
+    [
+     25683,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 26117,
+   "end": 26177,
+   "status": "done",
+   "hits": [
+    [
+     26145,
+     "near"
+    ],
+    [
+     26168,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 26217,
+   "end": 26277,
+   "status": "done",
+   "hits": [
+    [
+     26255,
+     "near"
+    ],
+    [
+     26269,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 26450,
+   "end": 26510,
+   "status": "done",
+   "hits": [
+    [
+     26459,
+     "far"
+    ],
+    [
+     26480,
+     "near"
+    ],
+    [
+     26494,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 27379,
+   "end": 27439,
+   "status": "done",
+   "hits": [
+    [
+     27410,
+     "far"
+    ],
+    [
+     27429,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 27670,
+   "end": 27730,
+   "status": "done",
+   "hits": [
+    [
+     27676,
+     "far"
+    ],
+    [
+     27720,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 27888,
+   "end": 27948,
+   "status": "done",
+   "hits": [
+    [
+     27896,
+     "far"
+    ],
+    [
+     27938,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 29893,
+   "end": 29953,
+   "status": "done",
+   "hits": [
+    [
+     29929,
+     "far"
+    ],
+    [
+     29946,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 30127,
+   "end": 30187,
+   "status": "done",
+   "hits": [
+    [
+     30143,
+     "near"
+    ],
+    [
+     30167,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 30656,
+   "end": 30716,
+   "status": "done",
+   "hits": [
+    [
+     30666,
+     "far"
+    ],
+    [
+     30686,
+     "near"
+    ],
+    [
+     30708,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 30740,
+   "end": 30800,
+   "status": "done",
+   "hits": [
+    [
+     30750,
+     "near"
+    ],
+    [
+     30770,
+     "far"
+    ],
+    [
+     30795,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 30814,
+   "end": 30874,
+   "status": "done",
+   "hits": [
+    [
+     30831,
+     "far"
+    ],
+    [
+     30855,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 31330,
+   "end": 31390,
+   "status": "unclear",
+   "hits": [],
+   "drafts": []
+  }
+ ]
+}

@@ -13,7 +13,9 @@ the window). Each moment is a window of WINDOW_S seconds, and one of:
   serve    the first sure hit after DEAD_S of dead time (serves are often found late)
   sure     a sure hit (>= 0.5), as a check that the easy ones stay right
 Windows that overlap an earlier pick are skipped; picks are spread over the match.
-Saved to train/outputs/hit_moments/<match>.json (git-ignored).
+The detector's sure hits inside each window are saved with it as drafts (frame, side).
+Saved to train/outputs/hit_moments/<match>.json (git-ignored); label with
+bench/moment_label.py.
 """
 
 from __future__ import annotations
@@ -77,7 +79,7 @@ def moments(match: str, net: HitNet, device: str) -> dict:
     is_live = live >= LIVE_CUTOFF
 
     x, steps = features(doc)
-    p_hit = net.predict(x, device)[0]
+    p_hit, p_near, _ = net.predict(x, device)
     gap = max(1, round(MIN_GAP_S * STEP_HZ))
     half = round(WINDOW_S / 2 * fps)
 
@@ -141,6 +143,11 @@ def moments(match: str, net: HitNet, device: str) -> dict:
                     "end": int(min(f0 + n_frames - 1, f + half)),
                     "detector": round(score_at(f), 2),
                 })  # fmt: skip
+    for m in picked:  # the detector's sure hits in each window: drafts for the labeller
+        m["drafts"] = [
+            [g, "near" if p_near[int(np.argmin(np.abs(steps - g)))] >= 0.5 else "far"]
+            for g in sure if m["start"] <= g <= m["end"]
+        ]  # fmt: skip
     picked.sort(key=lambda m: m["frame"])
     found = {k: len(v) for k, v in cands.items()}
     return {

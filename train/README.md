@@ -71,3 +71,18 @@ skips them. Saved to `train/labels/hitters/<clip>.json`.
 It checks which person the hit detector picks, without going through the code's player names.
 
     uv run --project pipeline python bench/server_label.py 001 --hits
+
+## Labelling hard moments (for the hit detector)
+
+Instead of every hit in a whole match: short 2 s windows of live play where today's hit
+detector is likely wrong (unsure, shuttle hidden, a player's box gone, serves, plus a few sure
+hits). Needs phase0 run on the match.
+
+1. Pick the moments (~30 s for 5 matches):
+   `uv run --project pipeline --extra cuda python bench/hit_moments.py BR09 BR10 BR11 BR12 BR13`.
+   Writes `outputs/hit_moments/<match>.json` (~55-60 per match).
+2. Label: `uv run --project pipeline python bench/moment_label.py BR10`.
+   Each window plays once. Mark **every** hit in it: step to the contact frame, **n** (near
+   side, the camera's side) or **f** (far side); **Enter** accepts a draft that's right, **x**
+   removes one. **c** when done (also when there are no hits), **u** if you can't tell.
+3. Commit `train/labels/moments/<match>.json`.

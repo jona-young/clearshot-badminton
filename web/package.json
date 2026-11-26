@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "gen:types": "../shared/generate.sh"
+    "gen:types": "../shared/generate.sh",
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -37,7 +38,8 @@
     "eslint-config-next": "16.4.6",
     "json-schema-to-typescript": "^16.0.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.18.0"
 }

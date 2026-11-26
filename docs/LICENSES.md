@@ -74,6 +74,7 @@ Code licence and weights licence are separate questions, and so is the licence o
 | TypeScript | Apache-2.0 | Compiler |
 | ESLint, eslint-config-next | MIT | Lint |
 | json-schema-to-typescript | MIT | Schema → TS codegen |
+| Vitest | MIT | Unit tests |
 | pnpm | MIT | Package manager |
 
 ## Planned (from docs/PLAN.md): verify the license of code **and weights** before adding

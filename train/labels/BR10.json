@@ -1,0 +1,1043 @@
+{
+ "kind": "clearshot.bench.labels",
+ "version": 1,
+ "parts": [
+  "hits"
+ ],
+ "clip": {
+  "name": "BR10",
+  "gym": "gymM",
+  "format": "doubles",
+  "camera": "corner",
+  "tags": [],
+  "fps": 30.0,
+  "width": 1920,
+  "height": 1080,
+  "frame_count": 14594
+ },
+ "court": {
+  "corners_px": [
+   [
+    299.3,
+    1708.4
+   ],
+   [
+    1977.6,
+    808.2
+   ],
+   [
+    808.3,
+    558.2
+   ],
+   [
+    377.6,
+    588.4
+   ]
+  ]
+ },
+ "players": [
+  {
+   "id": "p1",
+   "team": "A"
+  },
+  {
+   "id": "p2",
+   "team": "A"
+  },
+  {
+   "id": "p3",
+   "team": "B"
+  },
+  {
+   "id": "p4",
+   "team": "B"
+  }
+ ],
+ "rallies": [
+  {
+   "hits": [
+    {
+     "frame": 785,
+     "player_id": "p2"
+    },
+    {
+     "frame": 801,
+     "player_id": "p3"
+    },
+    {
+     "frame": 827,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 838,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 1140,
+     "player_id": "p4"
+    },
+    {
+     "frame": 1156,
+     "player_id": "p1"
+    },
+    {
+     "frame": 1180,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1205,
+     "player_id": "p2"
+    },
+    {
+     "frame": 1217,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 1230,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 1524,
+     "player_id": "p1"
+    },
+    {
+     "frame": 1539,
+     "player_id": "p4"
+    },
+    {
+     "frame": 1561,
+     "player_id": "p2"
+    },
+    {
+     "frame": 1590,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1628,
+     "player_id": "p2"
+    },
+    {
+     "frame": 1646,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1678,
+     "player_id": "p2"
+    },
+    {
+     "frame": 1691,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1713,
+     "player_id": "p1"
+    },
+    {
+     "frame": 1738,
+     "player_id": "p4"
+    },
+    {
+     "frame": 1787,
+     "player_id": "p2"
+    },
+    {
+     "frame": 1800,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1823,
+     "player_id": "p1"
+    },
+    {
+     "frame": 1837,
+     "player_id": "p4"
+    },
+    {
+     "frame": 1847,
+     "player_id": "p1"
+    },
+    {
+     "frame": 1861,
+     "player_id": "p3"
+    },
+    {
+     "frame": 1880,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 1903,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 2204,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2222,
+     "player_id": "p3"
+    },
+    {
+     "frame": 2245,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2298,
+     "player_id": "p4"
+    },
+    {
+     "frame": 2321,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2353,
+     "player_id": "p4"
+    },
+    {
+     "frame": 2393,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2420,
+     "player_id": "p4"
+    },
+    {
+     "frame": 2451,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2465,
+     "player_id": "p3"
+    },
+    {
+     "frame": 2489,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2527,
+     "player_id": "p3"
+    },
+    {
+     "frame": 2541,
+     "player_id": "p1"
+    },
+    {
+     "frame": 2564,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 2608,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 3171,
+     "player_id": "p1"
+    },
+    {
+     "frame": 3201,
+     "player_id": "p4"
+    },
+    {
+     "frame": 3255,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3267,
+     "player_id": "p4"
+    },
+    {
+     "frame": 3303,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3347,
+     "player_id": "p3"
+    },
+    {
+     "frame": 3366,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3391,
+     "player_id": "p3"
+    },
+    {
+     "frame": 3425,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3470,
+     "player_id": "p3"
+    },
+    {
+     "frame": 3483,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3513,
+     "player_id": "p4"
+    },
+    {
+     "frame": 3545,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3557,
+     "player_id": "p3"
+    },
+    {
+     "frame": 3582,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3609,
+     "player_id": "p3"
+    },
+    {
+     "frame": 3652,
+     "player_id": "p2"
+    },
+    {
+     "frame": 3689,
+     "player_id": "p4"
+    },
+    {
+     "frame": 3699,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 3715,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 4017,
+     "player_id": "p3"
+    },
+    {
+     "frame": 4035,
+     "player_id": "p2"
+    },
+    {
+     "frame": 4063,
+     "player_id": "p4"
+    },
+    {
+     "frame": 4078,
+     "player_id": "p1"
+    },
+    {
+     "frame": 4105,
+     "player_id": "p4"
+    },
+    {
+     "frame": 4132,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 4136,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 4391,
+     "player_id": "p3"
+    },
+    {
+     "frame": 4409,
+     "player_id": "p1"
+    },
+    {
+     "frame": 4425,
+     "player_id": "p4"
+    },
+    {
+     "frame": 4439,
+     "player_id": "p1"
+    },
+    {
+     "frame": 4453,
+     "player_id": "p4"
+    },
+    {
+     "frame": 4470,
+     "player_id": "p2"
+    },
+    {
+     "frame": 4482,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 4493,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 4743,
+     "player_id": "p2"
+    },
+    {
+     "frame": 4761,
+     "player_id": "p4"
+    },
+    {
+     "frame": 4778,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 4841,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 5152,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5170,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5192,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5238,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5251,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5276,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 5313,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 5654,
+     "player_id": "p4"
+    },
+    {
+     "frame": 5688,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5721,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5737,
+     "player_id": "p1"
+    },
+    {
+     "frame": 5762,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5789,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5841,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5853,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5878,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5907,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5951,
+     "player_id": "p3"
+    },
+    {
+     "frame": 5965,
+     "player_id": "p2"
+    },
+    {
+     "frame": 5993,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6040,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6064,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 6084,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 6408,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6420,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6438,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6480,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6518,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6533,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6546,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6557,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6574,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6585,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6596,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6608,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6634,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6687,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6713,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6749,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6793,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6822,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6863,
+     "player_id": "p1"
+    },
+    {
+     "frame": 6875,
+     "player_id": "p4"
+    },
+    {
+     "frame": 6903,
+     "player_id": "p2"
+    },
+    {
+     "frame": 6932,
+     "player_id": "p3"
+    },
+    {
+     "frame": 6944,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 6979,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 7406,
+     "player_id": "p3"
+    },
+    {
+     "frame": 7423,
+     "player_id": "p2"
+    },
+    {
+     "frame": 7442,
+     "player_id": "p4"
+    },
+    {
+     "frame": 7453,
+     "player_id": "p2"
+    },
+    {
+     "frame": 7463,
+     "player_id": "p4"
+    },
+    {
+     "frame": 7475,
+     "player_id": "p2"
+    },
+    {
+     "frame": 7489,
+     "player_id": "p4"
+    },
+    {
+     "frame": 7509,
+     "player_id": "p1"
+    },
+    {
+     "frame": 7546,
+     "player_id": "p4"
+    },
+    {
+     "frame": 7586,
+     "player_id": "p1"
+    },
+    {
+     "frame": 7601,
+     "player_id": "p4"
+    },
+    {
+     "frame": 7619,
+     "player_id": "p2"
+    },
+    {
+     "frame": 7628,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 7656,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 8013,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8032,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8057,
+     "player_id": "p1"
+    },
+    {
+     "frame": 8077,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8102,
+     "player_id": "p1"
+    },
+    {
+     "frame": 8115,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8140,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8165,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 8172,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 8486,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8502,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8523,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 8554,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 8880,
+     "player_id": "p2"
+    },
+    {
+     "frame": 8895,
+     "player_id": "p3"
+    },
+    {
+     "frame": 8919,
+     "player_id": "p1"
+    },
+    {
+     "frame": 8936,
+     "player_id": "p4"
+    },
+    {
+     "frame": 8947,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 8975,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 9344,
+     "player_id": "p4"
+    },
+    {
+     "frame": 9361,
+     "player_id": "p1"
+    },
+    {
+     "frame": 9381,
+     "player_id": "p3"
+    },
+    {
+     "frame": 9394,
+     "player_id": "p1"
+    },
+    {
+     "frame": 9406,
+     "player_id": "p3"
+    },
+    {
+     "frame": 9428,
+     "player_id": "p1"
+    },
+    {
+     "frame": 9447,
+     "player_id": "p3"
+    },
+    {
+     "frame": 9462,
+     "player_id": "p1"
+    },
+    {
+     "frame": 9476,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 9480,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 9855,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 9882,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 10115,
+     "player_id": "p3"
+    },
+    {
+     "frame": 10136,
+     "player_id": "p2"
+    },
+    {
+     "frame": 10149,
+     "player_id": "p4"
+    },
+    {
+     "frame": 10170,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 10194,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 10475,
+     "player_id": "p2"
+    },
+    {
+     "frame": 10489,
+     "player_id": "p3"
+    },
+    {
+     "frame": 10503,
+     "player_id": "p1"
+    },
+    {
+     "frame": 10513,
+     "player_id": "p3"
+    },
+    {
+     "frame": 10525,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 10552,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 11009,
+     "player_id": "p4"
+    },
+    {
+     "frame": 11026,
+     "player_id": "p1"
+    },
+    {
+     "frame": 11048,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11062,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11078,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11089,
+     "player_id": "p1"
+    },
+    {
+     "frame": 11112,
+     "player_id": "p4"
+    },
+    {
+     "frame": 11140,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11193,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11204,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11226,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11247,
+     "player_id": "p1"
+    },
+    {
+     "frame": 11279,
+     "player_id": "p3"
+    },
+    {
+     "frame": 11307,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 11358,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 11863,
+     "player_id": "p1"
+    },
+    {
+     "frame": 11878,
+     "player_id": "p4"
+    },
+    {
+     "frame": 11894,
+     "player_id": "p2"
+    },
+    {
+     "frame": 11902,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 11952,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 12289,
+     "player_id": "p1"
+    }
+   ],
+   "end_frame": 12300,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 12632,
+     "player_id": "p3"
+    },
+    {
+     "frame": 12652,
+     "player_id": "p1"
+    },
+    {
+     "frame": 12678,
+     "player_id": "p4"
+    },
+    {
+     "frame": 12687,
+     "player_id": "p2"
+    },
+    {
+     "frame": 12702,
+     "player_id": "p3"
+    },
+    {
+     "frame": 12714,
+     "player_id": "p2"
+    },
+    {
+     "frame": 12729,
+     "player_id": "p4"
+    },
+    {
+     "frame": 12743,
+     "player_id": "p1"
+    },
+    {
+     "frame": 12755,
+     "player_id": "p3"
+    }
+   ],
+   "end_frame": 12762,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 13089,
+     "player_id": "p2"
+    },
+    {
+     "frame": 13128,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 13148,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 13362,
+     "player_id": "p2"
+    },
+    {
+     "frame": 13379,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13393,
+     "player_id": "p1"
+    },
+    {
+     "frame": 13405,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13426,
+     "player_id": "p2"
+    },
+    {
+     "frame": 13469,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13494,
+     "player_id": "p1"
+    },
+    {
+     "frame": 13525,
+     "player_id": "p3"
+    },
+    {
+     "frame": 13535,
+     "player_id": "p2"
+    }
+   ],
+   "end_frame": 13570,
+   "landing": null
+  },
+  {
+   "hits": [
+    {
+     "frame": 13977,
+     "player_id": "p4"
+    }
+   ],
+   "end_frame": 14006,
+   "landing": null
+  }
+ ],
+ "shuttle": [],
+ "player_boxes": {
+  "stride": 5,
+  "tracks": []
+ }
+}

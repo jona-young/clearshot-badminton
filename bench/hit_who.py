@@ -202,15 +202,17 @@ class Look:
 
 def test(
     net: WhoNet, device: str, outputs: str, fill: bool = True, any_count: bool = True,
-    look_fill: bool = True,
+    look_fill: bool = True, detectors: list[Path] | None = None, cutoff: float | None = None,
 ) -> None:  # fmt: skip
     """Prints the funnel of all labelled bench hits: not found, hitter not followed at the
     hit, partner picked, right person but wrong name, right. A hitter counts as followed when
     the person you clicked has one of the two candidate numbers; with `fill`, numbers the
     follower left unused around the hit are filled in first (fill_at_hit), and with
     `look_fill` also by look, for players mid-jump (fill_by_look). With `any_count` the
-    which-of-2 model also decides when 1 or 3 players are found on the hitting side."""
-    det = HitNet.load(ROOT / "weights" / "hit_detect.pt", device)
+    which-of-2 model also decides when 1 or 3 players are found on the hitting side.
+    With several `detectors`, their scores are averaged (a panel of hit detectors)."""
+    dets = [HitNet.load(w, device) for w in detectors or [ROOT / "weights" / "hit_detect.pt"]]
+    cutoff = hd.SIDE_CUTOFF if cutoff is None else cutoff
     t = dict.fromkeys(
         ("labelled", "found", "followed", "person", "wrist", "named", "stretch"), 0
     )
@@ -218,10 +220,12 @@ def test(
         fj = BENCH / "outputs" / outputs / lab.stem / "frames.json"
         doc = json.loads(fj.read_text())
         labels = load(lab)
+        t0 = dict(t)
         c = hd.load_match(doc, labels, lab.stem)
         c["live"] = live_per_frame(doc)
-        c["p_hit"], c["p_near"], c["p_who"] = det.predict(c["x"], device)
-        found = hd.live(c, hd.detect(c, hd.SIDE_CUTOFF))
+        outs = [d.predict(c["x"], device) for d in dets]
+        c["p_hit"], c["p_near"], c["p_who"] = (np.mean([o[k] for o in outs], 0) for k in range(3))
+        found = hd.live(c, hd.detect(c, cutoff))
         fps = c["fps"]
         lead = round(0.5 * fps)
         windows = [(r.hits[0].frame - lead, r.end_frame) for r in labels.rallies]
@@ -269,6 +273,10 @@ def test(
         got = name_by_look(lab.stem, doc, labels, c_, names, items, device, serve_near)
         t["named"] += got["look"]
         t["stretch"] += got["stretch"]
+        d = {k: t[k] - t0[k] for k in t}
+        print(f"  {lab.stem}: {d['labelled']} hits = {d['labelled'] - d['found']} not found + "
+              f"{d['found'] - d['followed']} not followed + {d['followed'] - d['person']} partner + "
+              f"{d['person'] - d['stretch']} wrong name + {d['stretch']} right", flush=True)  # fmt: skip
     n, fo, pe, na = t["labelled"], t["found"], t["followed"], t["person"]
     print(f"\nAll {n} labelled bench hits")
     print(f"  {n - fo:4d}  not found by the hit detector")
@@ -428,6 +436,9 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument("--look", type=Path, default=LOOK, help="look model to name players with")
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_who.pt")
+    ap.add_argument("--detect", type=Path, nargs="+",
+                    help="hit detector weights for the test; several are averaged")  # fmt: skip
+    ap.add_argument("--cutoff", type=float, help="hit detector cutoff (default 0.5)")
     args = ap.parse_args()
     LOOK = args.look
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -445,7 +456,8 @@ def main() -> None:
         net = train(xs_a, ys_a, args, device)
         net.save(args.save)
         print(f"saved {args.save}")
-    test(net, device, args.outputs, args.fill, args.any_count, args.look_fill)
+    test(net, device, args.outputs, args.fill, args.any_count, args.look_fill, args.detect,
+         args.cutoff)  # fmt: skip
 
 
 if __name__ == "__main__":

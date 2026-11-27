@@ -1,0 +1,960 @@
+{
+ "kind": "clearshot.train.hit_moments",
+ "version": 1,
+ "clip": "BR10",
+ "fps": 30.0,
+ "moments": [
+  {
+   "kind": "serve",
+   "start": 772,
+   "end": 832,
+   "status": "done",
+   "hits": [
+    [
+     786,
+     "near"
+    ],
+    [
+     801,
+     "far"
+    ],
+    [
+     827,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 1094,
+   "end": 1154,
+   "status": "done",
+   "hits": [
+    [
+     1141,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 1175,
+   "end": 1235,
+   "status": "done",
+   "hits": [
+    [
+     1180,
+     "far"
+    ],
+    [
+     1205,
+     "near"
+    ],
+    [
+     1218,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 1588,
+   "end": 1648,
+   "status": "done",
+   "hits": [
+    [
+     1590,
+     "far"
+    ],
+    [
+     1628,
+     "near"
+    ],
+    [
+     1646,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 1685,
+   "end": 1745,
+   "status": "done",
+   "hits": [
+    [
+     1691,
+     "far"
+    ],
+    [
+     1738,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 1831,
+   "end": 1891,
+   "status": "done",
+   "hits": [
+    [
+     1837,
+     "far"
+    ],
+    [
+     1847,
+     "near"
+    ],
+    [
+     1862,
+     "far"
+    ],
+    [
+     1880,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 2192,
+   "end": 2252,
+   "status": "done",
+   "hits": [
+    [
+     2205,
+     "near"
+    ],
+    [
+     2222,
+     "far"
+    ],
+    [
+     2245,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 2314,
+   "end": 2374,
+   "status": "done",
+   "hits": [
+    [
+     2321,
+     "near"
+    ],
+    [
+     2353,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 2521,
+   "end": 2581,
+   "status": "done",
+   "hits": [
+    [
+     2526,
+     "far"
+    ],
+    [
+     2541,
+     "near"
+    ],
+    [
+     2563,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 3166,
+   "end": 3226,
+   "status": "done",
+   "hits": [
+    [
+     3172,
+     "near"
+    ],
+    [
+     3200,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 3239,
+   "end": 3299,
+   "status": "done",
+   "hits": [
+    [
+     3255,
+     "near"
+    ],
+    [
+     3266,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 3375,
+   "end": 3435,
+   "status": "done",
+   "hits": [
+    [
+     3391,
+     "far"
+    ],
+    [
+     3425,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 3450,
+   "end": 3510,
+   "status": "done",
+   "hits": [
+    [
+     3483,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 3527,
+   "end": 3587,
+   "status": "done",
+   "hits": [
+    [
+     3545,
+     "near"
+    ],
+    [
+     3557,
+     "far"
+    ],
+    [
+     3582,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 3685,
+   "end": 3745,
+   "status": "done",
+   "hits": [
+    [
+     3689,
+     "far"
+    ],
+    [
+     3699,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 4027,
+   "end": 4087,
+   "status": "done",
+   "hits": [
+    [
+     4035,
+     "near"
+    ],
+    [
+     4063,
+     "far"
+    ],
+    [
+     4078,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 4385,
+   "end": 4445,
+   "status": "done",
+   "hits": [
+    [
+     4391,
+     "far"
+    ],
+    [
+     4409,
+     "near"
+    ],
+    [
+     4424,
+     "far"
+    ],
+    [
+     4439,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 4712,
+   "end": 4772,
+   "status": "done",
+   "hits": [
+    [
+     4743,
+     "near"
+    ],
+    [
+     4761,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 4773,
+   "end": 4833,
+   "status": "done",
+   "hits": [
+    [
+     4778,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 5185,
+   "end": 5245,
+   "status": "done",
+   "hits": [
+    [
+     5192,
+     "far"
+    ],
+    [
+     5238,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 5271,
+   "end": 5331,
+   "status": "done",
+   "hits": [
+    [
+     5276,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 5688,
+   "end": 5748,
+   "status": "done",
+   "hits": [
+    [
+     5688,
+     "near"
+    ],
+    [
+     5721,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 5859,
+   "end": 5919,
+   "status": "done",
+   "hits": [
+    [
+     5878,
+     "far"
+    ],
+    [
+     5906,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 5946,
+   "end": 6006,
+   "status": "done",
+   "hits": [
+    [
+     5951,
+     "far"
+    ],
+    [
+     5964,
+     "near"
+    ],
+    [
+     5993,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 6010,
+   "end": 6070,
+   "status": "done",
+   "hits": [
+    [
+     6040,
+     "near"
+    ],
+    [
+     6064,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 6376,
+   "end": 6436,
+   "status": "done",
+   "hits": [
+    [
+     6408,
+     "near"
+    ],
+    [
+     6420,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 6473,
+   "end": 6533,
+   "status": "done",
+   "hits": [
+    [
+     6480,
+     "far"
+    ],
+    [
+     6518,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 6618,
+   "end": 6678,
+   "status": "done",
+   "hits": [
+    [
+     6634,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 6703,
+   "end": 6763,
+   "status": "done",
+   "hits": [
+    [
+     6713,
+     "near"
+    ],
+    [
+     6749,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 6771,
+   "end": 6831,
+   "status": "done",
+   "hits": [
+    [
+     6793,
+     "near"
+    ],
+    [
+     6823,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 6864,
+   "end": 6924,
+   "status": "done",
+   "hits": [
+    [
+     6875,
+     "far"
+    ],
+    [
+     6903,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 6925,
+   "end": 6985,
+   "status": "done",
+   "hits": [
+    [
+     6932,
+     "far"
+    ],
+    [
+     6944,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 7364,
+   "end": 7424,
+   "status": "done",
+   "hits": [
+    [
+     7406,
+     "far"
+    ],
+    [
+     7423,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 7489,
+   "end": 7549,
+   "status": "done",
+   "hits": [
+    [
+     7509,
+     "near"
+    ],
+    [
+     7546,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 8050,
+   "end": 8110,
+   "status": "done",
+   "hits": [
+    [
+     8058,
+     "near"
+    ],
+    [
+     8077,
+     "far"
+    ],
+    [
+     8102,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 8111,
+   "end": 8171,
+   "status": "done",
+   "hits": [
+    [
+     8115,
+     "far"
+    ],
+    [
+     8140,
+     "near"
+    ],
+    [
+     8166,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 8848,
+   "end": 8908,
+   "status": "done",
+   "hits": [
+    [
+     8880,
+     "near"
+    ],
+    [
+     8895,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 9363,
+   "end": 9423,
+   "status": "done",
+   "hits": [
+    [
+     9381,
+     "far"
+    ],
+    [
+     9394,
+     "near"
+    ],
+    [
+     9405,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 9459,
+   "end": 9519,
+   "status": "done",
+   "hits": [
+    [
+     9461,
+     "near"
+    ],
+    [
+     9476,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 9827,
+   "end": 9887,
+   "status": "done",
+   "hits": [
+    [
+     9855,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 10086,
+   "end": 10146,
+   "status": "done",
+   "hits": [
+    [
+     10115,
+     "far"
+    ],
+    [
+     10136,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 10483,
+   "end": 10543,
+   "status": "done",
+   "hits": [
+    [
+     10489,
+     "far"
+    ],
+    [
+     10503,
+     "near"
+    ],
+    [
+     10513,
+     "far"
+    ],
+    [
+     10525,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 10546,
+   "end": 10606,
+   "status": "done",
+   "hits": [],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 11029,
+   "end": 11089,
+   "status": "done",
+   "hits": [
+    [
+     11048,
+     "far"
+    ],
+    [
+     11062,
+     "near"
+    ],
+    [
+     11079,
+     "far"
+    ],
+    [
+     11089,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 11160,
+   "end": 11220,
+   "status": "done",
+   "hits": [
+    [
+     11193,
+     "far"
+    ],
+    [
+     11203,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 11257,
+   "end": 11317,
+   "status": "done",
+   "hits": [
+    [
+     11278,
+     "far"
+    ],
+    [
+     11307,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 11904,
+   "end": 11964,
+   "status": "done",
+   "hits": [],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 12601,
+   "end": 12661,
+   "status": "done",
+   "hits": [
+    [
+     12632,
+     "far"
+    ],
+    [
+     12652,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "hidden",
+   "start": 13086,
+   "end": 13146,
+   "status": "done",
+   "hits": [
+    [
+     13088,
+     "near"
+    ],
+    [
+     13129,
+     "far"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "sure",
+   "start": 13306,
+   "end": 13366,
+   "status": "done",
+   "hits": [
+    [
+     13362,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "no_box",
+   "start": 13378,
+   "end": 13438,
+   "status": "done",
+   "hits": [
+    [
+     13379,
+     "far"
+    ],
+    [
+     13393,
+     "near"
+    ],
+    [
+     13405,
+     "far"
+    ],
+    [
+     13426,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 13448,
+   "end": 13508,
+   "status": "done",
+   "hits": [
+    [
+     13469,
+     "far"
+    ],
+    [
+     13494,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "unsure",
+   "start": 13515,
+   "end": 13575,
+   "status": "done",
+   "hits": [
+    [
+     13525,
+     "far"
+    ],
+    [
+     13536,
+     "near"
+    ]
+   ],
+   "drafts": []
+  },
+  {
+   "kind": "serve",
+   "start": 13968,
+   "end": 14028,
+   "status": "done",
+   "hits": [
+    [
+     13980,
+     "far"
+    ]
+   ],
+   "drafts": []
+  }
+ ]
+}

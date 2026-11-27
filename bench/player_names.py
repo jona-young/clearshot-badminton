@@ -12,7 +12,8 @@ Saved to train/outputs/names/<clip>.json (git-ignored):
   to_label    {name: labelled player p1-p4}: the one pairing that fits the server clicks best
               (the code's names are just 1-4; this says who they are, for training and scoring)
   check       servers and partners whose name holds all match (as bench/look_model.py)
-The serve side comes from the labels (the server's team and which side it was on).
+The serve side comes from the labels (the server's team and which side it was on). Clips that
+start mid-game on an uneven score are listed in bench/labels/starts.json.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from look_crops import clip_list
 from look_model import FOLD_A, TEAM, load_crops, true_score, truth
 
 OUT = ROOT / "train" / "outputs" / "names"
+UNEVEN = set(json.loads((BENCH / "labels" / "starts.json").read_text())["uneven"])
 
 
 def to_label(pairings: list[dict], facts) -> dict[int, str]:
@@ -74,7 +76,9 @@ def main() -> None:
         ]
         fronts = serve_fronts(poses, tracks, [f for f, _ in rallies], fps)
         team_of = {k: int(v) for k, v in sides[0].items()}
-        named = apply_rules(linked, fronts, serve_near, team_of, looks, cosine)
+        named = apply_rules(
+            linked, fronts, serve_near, team_of, looks, cosine, uneven=name in UNEVEN
+        )
         facts = truth(name, poses, tracks, labels)
         ok, n = true_score(named, facts)
         doc_out = {

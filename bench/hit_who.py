@@ -200,17 +200,64 @@ class Look:
         return self.memo[key]
 
 
+PICTURE_SURE = 0.8  # which-of-2 less sure than this: the picture model breaks the tie
+
+
+def picture_scores(weights: Path, device: str) -> dict[str, list]:
+    """Per bench clip, (moment, per player per frame contact chance) of the picture model
+    (bench/picture_train3.py) at every flagged moment (bench/picture_cut3.py)."""
+    import picture_train3 as pt
+
+    pnet = pt.PictureNet3(False).to(device)
+    pnet.load_state_dict(torch.load(weights, map_location=device))
+    ms = [m for m in pt.load(pt.BENCH_CLIPS) if m["source"] in ("flag", "label")]
+    out: dict[str, list] = {}
+    for m, p in zip(ms, pt.predict(pnet, ms, device)):
+        out.setdefault(m["match"], []).append((m, p))
+    return out
+
+
+def picture_pick(moments, poses, tracks, pf, cands, f: int) -> int | None:
+    """Index into cands of the player whose racket-arm pictures score higher at frame f, from
+    the flagged moment at f whose 2 players are the 2 candidates; None if there is none."""
+    from clearshot.hit_detect.features import _slot_people
+
+    if len(cands) != 2:
+        return None
+    for m, p in moments:
+        if abs(m["frame"] - f) > 3:
+            continue
+        i0 = int(np.argmin(np.abs(pf - m["frame"])))
+        people = poses[i0]["people"]
+        slots = _slot_people(people)
+        slots = slots[:2] if m["near"] else slots[2:]
+        nums = [None if q is None else tracks[i0].get(next(j for j, qq in enumerate(people) if qq is q))
+                for q in slots]  # fmt: skip
+        if set(nums) != set(cands):
+            continue
+        t = int(np.argmin(np.abs(np.array(m["frames"]) - f)))
+        a, b = max(0, t - 2), t + 3
+        return cands.index(nums[int(p[1, a:b].max() > p[0, a:b].max())])
+    return None
+
+
 def test(
     net: WhoNet, device: str, outputs: str, fill: bool = True, any_count: bool = True,
-    look_fill: bool = True,
+    look_fill: bool = True, detectors: list[Path] | None = None, cutoff: float | None = None,
+    picture: dict[str, list] | None = None,
 ) -> None:  # fmt: skip
     """Prints the funnel of all labelled bench hits: not found, hitter not followed at the
     hit, partner picked, right person but wrong name, right. A hitter counts as followed when
     the person you clicked has one of the two candidate numbers; with `fill`, numbers the
     follower left unused around the hit are filled in first (fill_at_hit), and with
     `look_fill` also by look, for players mid-jump (fill_by_look). With `any_count` the
-    which-of-2 model also decides when 1 or 3 players are found on the hitting side."""
-    det = HitNet.load(ROOT / "weights" / "hit_detect.pt", device)
+    which-of-2 model also decides when 1 or 3 players are found on the hitting side.
+    With several `detectors`, their scores are averaged (a panel of hit detectors).
+    With `picture` (picture_scores), where which-of-2 is less sure than PICTURE_SURE, the
+    picture model picks between the 2 candidates instead."""
+    net.eval()  # scored directly below (the tie-break needs how sure it is)
+    dets = [HitNet.load(w, device) for w in detectors or [ROOT / "weights" / "hit_detect.pt"]]
+    cutoff = hd.SIDE_CUTOFF if cutoff is None else cutoff
     t = dict.fromkeys(
         ("labelled", "found", "followed", "person", "wrist", "named", "stretch"), 0
     )
@@ -218,10 +265,12 @@ def test(
         fj = BENCH / "outputs" / outputs / lab.stem / "frames.json"
         doc = json.loads(fj.read_text())
         labels = load(lab)
+        t0 = dict(t)
         c = hd.load_match(doc, labels, lab.stem)
         c["live"] = live_per_frame(doc)
-        c["p_hit"], c["p_near"], c["p_who"] = det.predict(c["x"], device)
-        found = hd.live(c, hd.detect(c, hd.SIDE_CUTOFF))
+        outs = [d.predict(c["x"], device) for d in dets]
+        c["p_hit"], c["p_near"], c["p_who"] = (np.mean([o[k] for o in outs], 0) for k in range(3))
+        found = hd.live(c, hd.detect(c, cutoff))
         fps = c["fps"]
         lead = round(0.5 * fps)
         windows = [(r.hits[0].frame - lead, r.end_frame) for r in labels.rallies]
@@ -252,7 +301,13 @@ def test(
                 continue
             t["followed"] += 1
             pair = pair_inputs(doc, tracks, cands, f, pf)
-            pick = cands[net.pick(pair, device)]
+            with torch.no_grad():
+                sure = torch.softmax(net(torch.from_numpy(pair[None]).to(device))[0], 0)
+            k = int(sure.argmax())
+            if picture is not None and float(sure.max()) < PICTURE_SURE:
+                pp = picture_pick(picture.get(lab.stem, []), poses, tracks, pf, list(cands), f)
+                k = k if pp is None else pp
+            pick = cands[k]
             wrist = cands[int(np.argmax(pair[:, -1]))] if pair[:, -1].any() else None
             t["wrist"] += wrist == num
             if pick != num:
@@ -269,6 +324,10 @@ def test(
         got = name_by_look(lab.stem, doc, labels, c_, names, items, device, serve_near)
         t["named"] += got["look"]
         t["stretch"] += got["stretch"]
+        d = {k: t[k] - t0[k] for k in t}
+        print(f"  {lab.stem}: {d['labelled']} hits = {d['labelled'] - d['found']} not found + "
+              f"{d['found'] - d['followed']} not followed + {d['followed'] - d['person']} partner + "
+              f"{d['person'] - d['stretch']} wrong name + {d['stretch']} right", flush=True)  # fmt: skip
     n, fo, pe, na = t["labelled"], t["found"], t["followed"], t["person"]
     print(f"\nAll {n} labelled bench hits")
     print(f"  {n - fo:4d}  not found by the hit detector")
@@ -382,11 +441,7 @@ def name_by_look(clip, doc, labels, tracks, names, items, device, serve_near) ->
             break
         f += 1
     cap.release()
-    right = 0
-    by_stretch = sum(
-        names.to_label.get(stretches.name_at(sts, doc["poses"], r, k, f)) == player
-        for player, _, _, r, k, f in items
-    )
+    by_look: dict[int, str | None] = {}  # item -> name by the hit pictures vs the names' looks
     for n_, (player, team, *_) in enumerate(items):
         if n_ not in pics:
             continue
@@ -394,7 +449,14 @@ def name_by_look(clip, doc, labels, tracks, names, items, device, serve_near) ->
         options = [g for g in team if g in looks] if len(team) == 2 else list(looks)
         if options:
             g = min(options, key=lambda g: cosine(v, looks[g]))
-            right += names.to_label.get(g) == player
+            by_look[n_] = names.to_label.get(g)
+    right = sum(by_look.get(n_) == it[0] for n_, it in enumerate(items))
+    # stretches; where no stretch holds the hitter (partners close all rally, or the follower
+    # put 3 people on one side), the name by look instead
+    by_stretch = 0
+    for n_, (player, _, _, r, k, f) in enumerate(items):
+        got = names.to_label.get(stretches.name_at(sts, doc["poses"], r, k, f))
+        by_stretch += (got if got is not None else by_look.get(n_)) == player
     return {"look": right, "stretch": by_stretch}
 
 
@@ -428,6 +490,11 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument("--look", type=Path, default=LOOK, help="look model to name players with")
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_who.pt")
+    ap.add_argument("--detect", type=Path, nargs="+",
+                    help="hit detector weights for the test; several are averaged")  # fmt: skip
+    ap.add_argument("--cutoff", type=float, help="hit detector cutoff (default 0.5)")
+    ap.add_argument("--picture", type=Path, nargs="?", const=ROOT / "weights" / "picture3.pt",
+                    help="break which-of-2's unsure picks with the picture model (picture_train3.py)")  # fmt: skip
     args = ap.parse_args()
     LOOK = args.look
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -445,7 +512,9 @@ def main() -> None:
         net = train(xs_a, ys_a, args, device)
         net.save(args.save)
         print(f"saved {args.save}")
-    test(net, device, args.outputs, args.fill, args.any_count, args.look_fill)
+    picture = picture_scores(args.picture, device) if args.picture else None
+    test(net, device, args.outputs, args.fill, args.any_count, args.look_fill, args.detect,
+         args.cutoff, picture)  # fmt: skip
 
 
 if __name__ == "__main__":

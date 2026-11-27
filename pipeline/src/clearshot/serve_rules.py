@@ -17,6 +17,10 @@ when a game ends on its own: when the video shows the teams changing ends, a new
 at 0-0, unless a team has just reached 11 (the mid-game change of ends in a deciding game).
 A game reaching 21 (2 clear) or 30 also ends it, in case a change of ends is missed.
 
+A video can also start mid-game (the bench clips do). Only the kind of starting score
+matters: both scores even-or-odd alike (as 0-0 or 3-5) or one odd and one even (as 1-0 or
+4-7). apply_rules is told which (uneven); it doesn't guess.
+
 Teams here are any two labels (e.g. "A"/"B", or a look model's two teams).
 """
 
@@ -57,10 +61,15 @@ def score_before(
 
 
 def front_is_starter(
-    serving: list[str], end_changes: set[int] | frozenset = frozenset()
+    serving: list[str], end_changes: set[int] | frozenset = frozenset(), uneven: bool = False
 ) -> list[dict[str, bool]]:
     """Per rally, per team: whether that team's player at the front at the serve (the server,
-    or the receiver) is the one who started the game in the right service court."""
+    or the receiver) is the one who started the game in the right service court.
+
+    uneven: the video starts mid-game with one team on an odd score and the other on an even
+    one (e.g. 1-0 or 4-7), instead of both even or both odd (0-0, 3-5). Only that matters:
+    which exact score doesn't change who stands where, once the starter is picked by look.
+    Later games start at 0-0."""
     scores = score_before(serving, end_changes)
     teams = sorted(set(serving))
     swapped = dict.fromkeys(teams, False)  # partners now in each other's starting courts
@@ -69,7 +78,8 @@ def front_is_starter(
         game, score = scores[r]
         if r and game != scores[r - 1][0]:
             swapped = dict.fromkeys(teams, False)
-        court_right = score[t] % 2 == 0  # the server's court; the receiver's has the same name
+        odd = uneven and game == 0 and t == teams[-1]  # one team's score is one point off
+        court_right = (score[t] + odd) % 2 == 0  # the server's court; the receiver's: same name
         # in the right court now: the starter unless swapped; the front player is in court_right
         out.append({u: court_right != swapped[u] for u in teams})
         if r + 1 < len(serving) and serving[r + 1] == t:
@@ -105,6 +115,7 @@ def apply_rules(
     team_of: dict[int, int],
     looks: list[dict[int, np.ndarray | None]] | None = None,
     distance=None,
+    uneven: bool = False,
 ) -> list[dict[int, int]]:
     """Name both partners of each team at every serve with the serve rules.
 
@@ -115,6 +126,8 @@ def apply_rules(
     serve_near: per rally, whether the serve came from the near side
     looks / distance: per rally each number's look (e.g. average fingerprint), and how to
       compare two looks; used to tell which player is which from one game to the next
+    uneven: the video starts mid-game with one team on an odd score and the other on an even
+      one (as 1-0); default: as 0-0
 
     Which team is on which side comes from the look names, changing rarely; a change of ends
     starts a new game unless a team is on 11. Inside a game the score says, at every serve,
@@ -133,10 +146,10 @@ def apply_rules(
     near = _team_on_near_side(votes)
     ends = {r for r in range(1, n) if near[r] != near[r - 1]}
     serving = [str(near[r] if serve_near[r] else 1 - near[r]) for r in range(n)]
-    f = front_is_starter(serving, ends)
     games = [g for g, _ in score_before(serving, ends)]
     names = {t: sorted(g for g, tt in team_of.items() if tt == t) for t in (0, 1)}
 
+    f = front_is_starter(serving, ends, uneven)
     # each placed number's role in its game: True = starter, False = partner
     role: dict[tuple[int, int], tuple[int, bool]] = {}  # (rally, number) -> (team, role)
     for r in range(n):

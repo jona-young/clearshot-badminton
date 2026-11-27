@@ -97,12 +97,17 @@ def load_match(doc: dict, labels, clip: str) -> dict:
     c["slots"] = slot_people(doc, frames)
     c["ends"] = np.array([r.end_frame for r in labels.rallies])
     c["hits_who"] = [(h.frame, h.player_id) for r in labels.rallies for h in r.hits]
-    names = json.loads((NAMES_DIR / f"{clip}.json").read_text())
-    c["pairings"] = [{int(k): v for k, v in p.items()} for p in names["rallies"]]
-    c["to_label"] = {int(k): v for k, v in names["to_label"].items()}
+    # A match with no saved names (bench/player_names.py not run yet, e.g. BR09-13) teaches when and which
+    # side, not who: its hits can't be tied to a person.
+    names_path = NAMES_DIR / f"{clip}.json"
+    names = json.loads(names_path.read_text()) if names_path.exists() else None
+    c["pairings"] = (
+        [{int(k): v for k, v in p.items()} for p in names["rallies"]] if names else []
+    )
+    c["to_label"] = {int(k): v for k, v in names["to_label"].items()} if names else {}
     who = np.full(len(frames), -1, np.int64)
     who_w = np.zeros(len(frames), np.float32)
-    for f, player in c["hits_who"]:
+    for f, player in c["hits_who"] if names else []:
         k = int(np.argmin(np.abs(frames - f)))
         slot = next(
             (s_ for s_ in range(len(SLOTS)) if who_name(c, k, s_) == player), None
@@ -174,6 +179,8 @@ def who_name(c: dict, k: int, slot: int) -> str | None:
     number and that rally's saved names; None if nobody is there or the name is unknown."""
     at = c["slots"][k][slot]
     if at is None:
+        return None
+    if not c["pairings"]:  # no saved names for this match
         return None
     i, j = at
     number = c["tracks"][i].get(j)
@@ -484,6 +491,11 @@ def main() -> None:
         help="also train on the hard-moment labels (train/labels/moments/)",
     )  # fmt: skip
     ap.add_argument(
+        "--hold", nargs="+", default=[], metavar="MATCH",
+        help="training matches left out of training and scored after it, instead of the "
+        "bench (to choose --iters without touching the bench)",
+    )  # fmt: skip
+    ap.add_argument(
         "--load", action="store_true", help="test the saved model, don't train"
     )
     ap.add_argument("--save", type=Path, default=ROOT / "weights" / "hit_detect.pt")
@@ -496,7 +508,10 @@ def main() -> None:
         labels = load(lab)
         if Part.hits not in labels.parts:
             continue
-        matches[lab.stem] = load_match(picker_doc(lab.stem), labels, lab.stem)
+        doc = picker_doc(lab.stem)
+        matches[lab.stem] = load_match(doc, labels, lab.stem)
+        if lab.stem in args.hold:
+            matches[lab.stem]["live"] = live_per_frame(doc)
         n = sum(len(r.hits) for r in labels.rallies)
         print(f"  {lab.stem}: {n} labelled hits (serves included)")
     if args.moments:
@@ -510,6 +525,7 @@ def main() -> None:
     if args.cv:
         cross_check(matches, args, device)
         return
+    held = {k: matches.pop(k) for k in args.hold}
     if args.load:
         net = HitNet.load(args.save, device)
         print(f"loaded {args.save}")
@@ -518,6 +534,13 @@ def main() -> None:
         net = train(matches, args, device)
         net.save(args.save, trained_on=list(matches))
         print(f"saved {args.save}")
+    if held:
+        predict_all(net, list(held.values()), device)
+        print(f"\nHeld out {', '.join(held)} ({args.iters} steps), dead time dropped")
+        for cut in (0.4, 0.5):
+            t = score(list(held.values()), lambda c, k=cut: live(c, detect(c, k)))
+            print(line(f"detector, cutoff {cut}", t))
+        return
 
     # ---- bench clips: never trained on -----------------------------------------------------
     out_dir = BENCH / "outputs" / args.outputs

@@ -390,11 +390,7 @@ def name_by_look(clip, doc, labels, tracks, names, items, device, serve_near) ->
             break
         f += 1
     cap.release()
-    right = 0
-    by_stretch = sum(
-        names.to_label.get(stretches.name_at(sts, doc["poses"], r, k, f)) == player
-        for player, _, _, r, k, f in items
-    )
+    by_look: dict[int, str | None] = {}  # item -> name by the hit pictures vs the names' looks
     for n_, (player, team, *_) in enumerate(items):
         if n_ not in pics:
             continue
@@ -402,7 +398,14 @@ def name_by_look(clip, doc, labels, tracks, names, items, device, serve_near) ->
         options = [g for g in team if g in looks] if len(team) == 2 else list(looks)
         if options:
             g = min(options, key=lambda g: cosine(v, looks[g]))
-            right += names.to_label.get(g) == player
+            by_look[n_] = names.to_label.get(g)
+    right = sum(by_look.get(n_) == it[0] for n_, it in enumerate(items))
+    # stretches; where no stretch holds the hitter (partners close all rally, or the follower
+    # put 3 people on one side), the name by look instead
+    by_stretch = 0
+    for n_, (player, _, _, r, k, f) in enumerate(items):
+        got = names.to_label.get(stretches.name_at(sts, doc["poses"], r, k, f))
+        by_stretch += (got if got is not None else by_look.get(n_)) == player
     return {"look": right, "stretch": by_stretch}
 
 

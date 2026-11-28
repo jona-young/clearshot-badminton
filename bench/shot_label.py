@@ -1,13 +1,16 @@
-"""Shot type labeller for the training matches: one key per hit says what kind of shot it is.
+"""Shot type labeller: one key per hit says what kind of shot it is.
 
-Every hit is already labelled (train/labels/<match>.json, built by bench/hit_label.py). This tool
+Works on the training matches and the bench clips. Every hit is already labelled
+(train/labels/<match>.json, built by bench/hit_label.py, or bench/labels/<clip>.json). This tool
 jumps from hit to hit and loops the moment slowed down: from just before the racket meets the
 shuttle until the next hit (at most 2.5 s), so you see where the shuttle goes. Press the key for
 the shot type and it moves to the next hit. The serve (first hit of each rally) is filled in.
-Progress and result: train/labels/shots/<match>.json (autosave every 30 s, Ctrl+S, and on quit);
-reopening carries on at the first hit without a type.
+Progress and result: train/labels/shots/<match>.json, or bench/labels/shots/<clip>.json for a
+bench clip (autosave every 30 s, Ctrl+S, and on quit); reopening carries on at the first hit
+without a type.
 
     uv run --project pipeline python bench/shot_label.py BR01
+    uv run --project pipeline python bench/shot_label.py 001     # a bench clip
     uv run --project pipeline python bench/shot_label.py BR01 --count   # how many of each type
 
 Shot types (what the shuttle does after the hit, not what came before it)
@@ -47,6 +50,20 @@ import numpy as np
 
 BENCH = Path(__file__).resolve().parent
 TRAIN = BENCH.parent / "train"
+
+
+def where(match: str) -> tuple[Path, Path, Path]:
+    """(hit labels, video, shot types file) for a bench clip or a training match."""
+    if (BENCH / "labels" / f"{match}.json").exists():
+        root = BENCH
+    else:
+        root = TRAIN
+    return (
+        root / "labels" / f"{match}.json",
+        root / "clips" / f"{match}.mp4",
+        root / "labels" / "shots" / f"{match}.json",
+    )
+
 sys.path.insert(0, str(BENCH))
 
 from shuttle_label import Frames  # noqa: E402
@@ -74,9 +91,10 @@ class ShotWork:
 
     def __init__(self, match: str) -> None:
         self.match = match
-        self.path = TRAIN / "labels" / "shots" / f"{match}.json"
-        labels = json.loads((TRAIN / "labels" / f"{match}.json").read_text())
-        if "hits" not in labels["parts"]:
+        hits_path, _, self.path = where(match)
+        labels = json.loads(hits_path.read_text())
+        # Bench clips always have every hit; training matches say so in "parts".
+        if hits_path.parent.parent == TRAIN and "hits" not in labels.get("parts", []):
             raise SystemExit(f"{match}: not every hit is labelled yet (bench/hit_label.py)")
         # (frame, player, rally number, hit number in rally, frame where the loop should end)
         self.hits: list[tuple[int, str, int, int, int]] = []
@@ -114,7 +132,7 @@ class ShotWork:
 
 class App:
     def __init__(self, match: str) -> None:
-        self.frames = Frames(TRAIN / "clips" / f"{match}.mp4")
+        self.frames = Frames(where(match)[1])
         self.work = ShotWork(match)
         fps = self.frames.fps
         self.before, self.after_next, self.max_len = (
@@ -323,7 +341,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("match", help="training match, e.g. BR01 for train/clips/BR01.mp4")
+    parser.add_argument("match", help="training match (e.g. BR01) or bench clip (e.g. 001)")
     parser.add_argument("--count", action="store_true", help="how many hits of each type")
     args = parser.parse_args()
     if args.count:

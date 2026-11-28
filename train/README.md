@@ -64,6 +64,9 @@ what came before it (a drive in reply to a smash is a drive). Keys: **c** clear,
 type. Saved to `train/labels/shots/<match>.json`; `--count` shows how many of each type.
 Commit that file.
 
+Bench clips work the same way (`bench/shot_label.py 001`) and save to
+`bench/labels/shots/<clip>.json`. Never train on these: they are the test.
+
 ## Clicking the server (for telling players apart)
 
 Ties a person in the picture to a name once per rally, so the code's player names can be

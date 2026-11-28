@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import type { Rally, Shot } from "@/types/match";
-
-import { checkMatch, formatClock, peakHeight, positionAt, shotIndexAt, speedKmh } from "./replay";
+import {
+  checkMatch,
+  type FlownRally,
+  type FlownShot,
+  formatClock,
+  peakHeight,
+  positionAt,
+  shotIndexAt,
+  speedKmh,
+} from "./replay";
 
 // A made-up shot: hit at 10 s, three samples 0.5 s apart, highest point 4 m at 0.5 s.
-function shot(hit_s: number, extra: Partial<Shot> = {}): Shot {
+function shot(hit_s: number, extra: Partial<FlownShot> = {}): FlownShot {
   return {
     hit_s,
     end_s: hit_s + 1,
@@ -19,7 +26,7 @@ function shot(hit_s: number, extra: Partial<Shot> = {}): Shot {
       ],
     },
     ...extra,
-  } as unknown as Shot;
+  } as unknown as FlownShot;
 }
 
 describe("positionAt", () => {
@@ -33,7 +40,7 @@ describe("positionAt", () => {
 });
 
 describe("shotIndexAt", () => {
-  const rally = { shots: [shot(10), shot(11), shot(12)] } as unknown as Rally;
+  const rally = { shots: [shot(10), shot(11), shot(12)] } as unknown as FlownRally;
   it("picks the shot hit most recently", () => {
     expect(shotIndexAt(rally, 11.5)).toBe(1);
   });

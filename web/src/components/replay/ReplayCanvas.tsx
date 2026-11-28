@@ -5,8 +5,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo } from "react";
 import type { PerspectiveCamera, Vector3 } from "three";
 
-import { courtToThree } from "@/lib/replay";
-import type { Match, Rally, Shot } from "@/types/match";
+import { courtToThree, type FlownRally, type FlownShot } from "@/lib/replay";
+import type { Match } from "@/types/match";
 
 import { advance, type Clock } from "./clock";
 import { Court } from "./Court";
@@ -84,8 +84,8 @@ export function ReplayCanvas({
   preset,
 }: {
   match: Match;
-  rally: Rally;
-  shot: Shot;
+  rally: FlownRally;
+  shot: FlownShot | undefined;
   clock: RefObject<Clock>;
   preset: ViewPreset;
 }) {
@@ -99,7 +99,7 @@ export function ReplayCanvas({
       <Court />
       <RallyPaths rally={rally} />
       <ShuttleBall rally={rally} clock={clock} />
-      <ShotMarkers shot={shot} format={match.format} />
+      {shot && <ShotMarkers shot={shot} format={match.format} />}
       <OrbitControls makeDefault target={view.target} maxPolarAngle={Math.PI / 2 - 0.02} />
       <CameraRig view={view} />
       <ClockDriver clock={clock} />

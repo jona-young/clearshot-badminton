@@ -4,7 +4,16 @@
 // y along (+y = far side), z up. The viewer renders in this frame inside a group rotated so
 // court z becomes three.js "up"; see courtToThree for the explicit mapping.
 
-import type { Match, Rally, Shot, Vec3 } from "@/types/match";
+import type { Match, Rally, Shot, Trajectory3D, Vec3 } from "@/types/match";
+
+/** A shot with a fitted flight: the only kind the 3D replay can draw. */
+export type FlownShot = Shot & { trajectory: Trajectory3D };
+export type FlownRally = Omit<Rally, "shots"> & { shots: FlownShot[] };
+
+/** The rally with only its shots that have a fitted flight (a hit can count without one). */
+export function withFlights(rally: Rally): FlownRally {
+  return { ...rally, shots: rally.shots.filter((s): s is FlownShot => s.trajectory !== undefined) };
+}
 
 export const COURT = {
   halfLength: 6.7,
@@ -24,7 +33,7 @@ export function courtToThree([x, y, z]: Vec3): [number, number, number] {
 }
 
 /** Linear interpolation of a shot's sampled path at `t` seconds after the hit (clamped). */
-export function positionAt(shot: Shot, t: number): Vec3 {
+export function positionAt(shot: FlownShot, t: number): Vec3 {
   const s = shot.trajectory.samples;
   if (s.length === 0) return shot.trajectory.p0_m;
   if (t <= s[0].t) return s[0].p;
@@ -49,7 +58,7 @@ export function positionAt(shot: Shot, t: number): Vec3 {
 }
 
 /** Index of the shot in flight at absolute video time `ts` (last shot once the rally is over). */
-export function shotIndexAt(rally: Rally, ts: number): number {
+export function shotIndexAt(rally: FlownRally, ts: number): number {
   const shots = rally.shots;
   for (let i = shots.length - 1; i >= 0; i--) {
     if (ts >= shots[i].hit_s) return i;
@@ -58,14 +67,14 @@ export function shotIndexAt(rally: Rally, ts: number): number {
 }
 
 /** Shuttle position at absolute video time `ts` within a rally. */
-export function rallyPositionAt(rally: Rally, ts: number): { shot: number; p: Vec3 } {
+export function rallyPositionAt(rally: FlownRally, ts: number): { shot: number; p: Vec3 } {
   const i = shotIndexAt(rally, ts);
   const shot = rally.shots[i];
   return { shot: i, p: positionAt(shot, ts - shot.hit_s) };
 }
 
 /** Sampled points of a shot up to `t` seconds after the hit, ending exactly at `t`. */
-export function pathUntil(shot: Shot, t: number): Vec3[] {
+export function pathUntil(shot: FlownShot, t: number): Vec3[] {
   const pts: Vec3[] = [];
   for (const s of shot.trajectory.samples) {
     if (s.t >= t) break;
@@ -75,19 +84,19 @@ export function pathUntil(shot: Shot, t: number): Vec3[] {
   return pts;
 }
 
-export function apex(shot: Shot): Vec3 {
+export function apex(shot: FlownShot): Vec3 {
   let best = shot.trajectory.samples[0]?.p ?? shot.trajectory.p0_m;
   for (const s of shot.trajectory.samples) if (s.p[2] > best[2]) best = s.p;
   return best;
 }
 
-export function speedKmh(shot: Shot): number {
+export function speedKmh(shot: FlownShot): number {
   if (shot.initial_speed_kmh !== undefined) return shot.initial_speed_kmh;
   const [vx, vy, vz] = shot.trajectory.v0_mps;
   return Math.hypot(vx, vy, vz) * 3.6;
 }
 
-export function peakHeight(shot: Shot): number {
+export function peakHeight(shot: FlownShot): number {
   return shot.peak_height_m ?? apex(shot)[2];
 }
 

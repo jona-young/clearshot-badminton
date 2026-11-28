@@ -67,6 +67,17 @@ Commit that file.
 Bench clips work the same way (`bench/shot_label.py 001`) and save to
 `bench/labels/shots/<clip>.json`. Never train on these: they are the test.
 
+**Borderline cases.** Where the hitter stands = the front, middle or back third of their own half.
+
+- High and deep: from the back = clear; from the middle or front = lift.
+- Soft, falls near the net: from the back = drop; from the middle = block; from the front = net shot.
+- Fast and downwards: from the front = net kill; from the middle or back = smash.
+- Flat, crosses the net low: soft from the front = push; otherwise = drive.
+- High or flat: if the shuttle rises well above a standing player's reach, it is high (clear or
+  lift), not flat (drive or push).
+- Can't decide in about 3 s, shuttle hidden, or a mishit = **u**. Don't guess.
+- A flick serve is still a serve.
+
 ## Clicking the server (for telling players apart)
 
 Ties a person in the picture to a name once per rally, so the code's player names can be

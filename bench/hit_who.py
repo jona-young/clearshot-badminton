@@ -497,6 +497,11 @@ def main() -> None:
                     help="break which-of-2's unsure picks with the picture model (picture_train3.py)")  # fmt: skip
     args = ap.parse_args()
     LOOK = args.look
+    # same count every run: the graphics card's fast maths can add numbers in a different
+    # order each run, so learning each match's players (learn_match) came out differently
+    # even with the same seed (bench count 330-334 between identical runs)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if args.load:
         net = WhoNet.load(args.save, device)

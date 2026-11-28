@@ -49,6 +49,21 @@ The code's own hits are shown as drafts, so most hits only need checking.
    It rewrites `labels/BR01.json` with every hit (the serves stay as they are).
 4. Commit `train/labels/BR01.json` and `train/labels/wip/hits/BR01.json`.
 
+## Labelling shot types (for the shot type model)
+
+One key per hit says what kind of shot it is. Needs every hit labelled (above); about 2 s per
+hit, ~10 min per match.
+
+    uv run --project pipeline python bench/shot_label.py BR01
+
+It loops each hit slowed down, from just before the racket meets the shuttle until the next
+hit, with a red border on the hit itself. The type is what the shuttle does after the hit, not
+what came before it (a drive in reply to a smash is a drive). Keys: **c** clear, **d** drop,
+**s** smash, **n** net shot, **r** drive, **l** lift, **p** push, **b** block, **k** net kill,
+**u** unsure. The serve is filled in. **,** / **.** move between hits, **Backspace** clears a
+type. Saved to `train/labels/shots/<match>.json`; `--count` shows how many of each type.
+Commit that file.
+
 ## Clicking the server (for telling players apart)
 
 Ties a person in the picture to a name once per rally, so the code's player names can be

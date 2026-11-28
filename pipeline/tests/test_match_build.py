@@ -40,7 +40,7 @@ def test_a_clip_with_no_hits_still_gives_a_valid_match():
         "pose_stride": 5,
         "poses": [{"frame": f, "people": []} for f in range(0, n, 5)],
     }
-    match = build_match(doc, corners, match_id="empty")
+    match = build_match(doc, corners, match_id="empty", finder="shot_finder")
     Match.model_validate(match)
     assert match["rallies"] == [] and match["format"] == "singles"
     assert match["court"]["calibration"]["reprojection_error_px"] < 0.01
@@ -68,7 +68,7 @@ def test_a_synthetic_rally_comes_out_with_its_shots_and_landing():
     cam = Camera.look_at()
     m = synth_match(seed=3, n_rallies=1, fmt="singles", pixel_noise=1.0)  # 3 shots
     corners = cam.project(np.c_[CORNERS_M, np.zeros(4)])
-    match = build_match(frames_doc(m), corners, match_id="sim")
+    match = build_match(frames_doc(m), corners, match_id="sim", finder="shot_finder")
     Match.model_validate(match)
     (rally,) = match["rallies"]
     truth = m["rallies"][0]["shots"]

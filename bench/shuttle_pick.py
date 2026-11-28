@@ -92,7 +92,9 @@ def replay(net, src: Path, out: Path) -> None:
         od.mkdir(parents=True, exist_ok=True)
         (od / "frames.json").write_text(json.dumps(doc, separators=(",", ":")))
         shutil.copy(src / c / "court.json", od / "court.json")
-        match = build_match(doc, CourtPlane.load(od / "court.json"), match_id=c)
+        match = build_match(
+            doc, CourtPlane.load(od / "court.json"), match_id=c, finder="shot_finder"
+        )
         (od / "match.json").write_text(json.dumps(match, separators=(",", ":")))
         print(c, "done", flush=True)
 

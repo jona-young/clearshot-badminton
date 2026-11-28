@@ -12,7 +12,7 @@ Clues: clearshot.hit_detect.who.
 
 Test on the bench clips (never trained on): the hits the hit detector finds (weights/
 hit_detect.pt, cutoff 0.5, dead time dropped by the live/dead detector, as hit_detect.py),
-matched to labelled hits within 0.1 s. For each, the hitter by this model and by the nearest
+matched to labelled hits within HIT_TOL_S (score.py). For each, the hitter by this model and by the nearest
 wrist rule, named through the saved player names and compared with the labelled hitter; and,
 where you clicked the hitter (train/labels/hitters/), compared with the person you clicked.
 The model is saved to weights/hit_who.pt (weights never go in git).

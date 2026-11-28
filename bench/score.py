@@ -30,7 +30,7 @@ from itertools import pairwise
 
 import numpy as np
 
-HIT_TOL_S = 0.1
+HIT_TOL_S = 0.14  # half the closest gap between two bench hits (0.28 s): 4 frames at 30 fps
 LANDING_TOL_S = 0.5
 SHUTTLE_TOL_FRAC = 0.01  # 1% of image width: 19 px at 1080p
 BOX_IOU = 0.5

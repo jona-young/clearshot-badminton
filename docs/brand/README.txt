@@ -1,4 +1,4 @@
-ClearShot logo kit
+Clearshot logo kit
 ==================
 svg/  – vector files (text converted to outlines; no font needed). Use these wherever possible.
 png/  – transparent PNGs (logos 2000px wide, marks/app icon 1024px, favicon 16/32/180/512px).
@@ -29,7 +29,7 @@ Rules
 Wordmark font: Permanent Marker (Font Diner, Apache License 2.0). UI/headlines: Bricolage Grotesque (SIL OFL).
 
 website/
-- index.html – the ClearShot landing page (open it in any browser). Fonts and logo are bundled, so it works offline.
+- index.html – the Clearshot landing page (open it in any browser). Fonts and logo are bundled, so it works offline.
 - logo.svg, favicon.svg, fonts/ – files the page uses; keep them next to index.html.
 - clearshot-website-desktop.png / -mobile.png – screenshots at 1440px and 390px wide.
 The headline, copy and the "shuttle · 0.97" tracking label are placeholders – edit them in index.html.

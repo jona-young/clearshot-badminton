@@ -56,10 +56,9 @@ Code licence and weights licence are separate questions, and so is the licence o
 | @react-three/fiber | MIT | React renderer for three.js |
 | @react-three/drei | MIT | R3F helpers (orbit controls etc.) |
 | Tailwind CSS | MIT | Styling |
-| Geist, Geist Mono fonts (via `next/font/google`) | SIL OFL-1.1 | Typography (self-hosted at build) | Standard open font license, allows commercial use and embedding; not MIT/Apache/BSD, so swap it if the rule is meant strictly |
-| Permanent Marker font (Font Diner; `docs/brand/website/fonts/`) | Apache-2.0 | Logo wordmark (already outlined in the logo SVGs); used by the brand landing-page mockup | |
-| Bricolage Grotesque font (`docs/brand/website/fonts/`) | SIL OFL-1.1 | Headlines and UI text in the brand landing-page mockup | Same licence as Geist: allows commercial use and embedding; not MIT/Apache/BSD, so swap it if the rule is meant strictly |
-| Space Mono font (`docs/brand/website/fonts/`) | SIL OFL-1.1 | Labels in the brand landing-page mockup | Same note as Bricolage Grotesque |
+| Permanent Marker font (Font Diner; via `next/font/google`, and `docs/brand/website/fonts/`) | Apache-2.0 | Handwritten notes on the site; logo wordmark (already outlined in the logo SVGs); brand landing-page mockup | Self-hosted at build |
+| Bricolage Grotesque font (via `next/font/google`, and `docs/brand/website/fonts/`) | SIL OFL-1.1 | Site text and headings (self-hosted at build); brand landing-page mockup | Standard open font licence: allows commercial use and embedding; not MIT/Apache/BSD, so swap it if the rule is meant strictly |
+| Space Mono font (via `next/font/google`, and `docs/brand/website/fonts/`) | SIL OFL-1.1 | Numbers and labels on the site (self-hosted at build); brand landing-page mockup | Same note as Bricolage Grotesque |
 | shadcn/ui components (copied into `src/components/ui/`) | MIT | Buttons, cards, accordion, form fields, menu sheet | Copied source, not a package; `shadcn` package also supplies `shadcn/tailwind.css` |
 | Magic UI components (copied into `src/components/ui/`) | MIT | Blur fade, dot pattern, border beam, number ticker, shiny text | Copied source from magicui.design |
 | @base-ui/react | MIT | Accessible primitives under the shadcn components | |

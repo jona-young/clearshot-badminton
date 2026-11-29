@@ -1,19 +1,23 @@
-"""Tell a team's two partners apart by clothes and height, all of a match's stretches at once.
+"""Tell a team's two partners apart by their look, all of a match's stretches at once.
 
 The follower (clearshot.follow) can give two partners each other's number when they cross.
 clearshot.stretches cuts each rally into stretches where the partners stay apart, so inside a
-stretch each number is one person. This module says which person, from three clues:
-  shorts   median colour of the shorts (Lab colour: lightness and two colour axes)
-  shirt    median colour of the shirt
-  height   median nose height in metres above the court (camera from the court corners)
-Each clue is divided by how much it wobbles inside one stretch, so the three weigh alike.
+stretch each number is one person. This module says which person, from four clues (SORT):
+  shirt colour   median colour of the shirt (Lab colour: lightness and two colour axes)
+  shorts colour  median colour of the shorts
+  legs groups    share of the lower legs' pixels (socks, calf sleeves) in each of 16 colour
+                 groups (clearshot.looks)
+  head groups    the same for the head (hair, headband, skin)
+Each clue is divided by how much it wobbles inside one stretch, so the clues weigh alike.
+Chosen on the bench clips and BR09-13 (2026-11-29): height alone told partners apart less often,
+and shoe colour, shirt and leg patterns, racket hand added nothing.
 
 For each team and side of the net, all stretches are sorted into two piles at once (person 0,
 person 1): the split where each stretch's two players are closest to their pile's average.
-The near-side piles are joined to the far-side piles by height and shorts lightness, which
-change least with distance. Stretches without enough clues copy the order of the nearest
-stretch already ordered in the same rally and side (the follower's numbers carry over). The serves
-then name the persons (stretches.name_persons).
+The near-side piles are joined to the far-side piles by height and shorts lightness (JOIN),
+which change least with distance; height doesn't sort. Stretches without enough clues copy
+the order of the nearest stretch already ordered in the same rally and side (the follower's
+numbers carry over). The serves then name the persons (stretches.name_persons).
 
 Where no stretch holds a hitter, name_by_clues compares the hitter's clues within 1 s of the
 hit (frames where their box touches nobody's) with each of their team's names' average clues.
@@ -26,21 +30,25 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from clearshot.looks import _bins
 from clearshot.phase0.pose import iou_matrix
 
 CONF = 0.3  # body points at least this sure are used
-CLUES = ("shorts", "shirt", "height")
-DIMS = {"shorts": slice(0, 3), "shirt": slice(3, 6), "height": slice(6, 7)}
+# clues that sort the stretches: "<part> colour" (average Lab colour), "<part> groups" (share of
+# pixels in each of 16 colour groups, clearshot.looks), "<part> pattern" (spread of lightness:
+# plain or printed), parts shirt / shorts / legs / head; and "height"
+SORT = ("shirt colour", "shorts colour", "legs groups", "head groups")
+JOIN = ("shorts colour", "height")  # shorts lightness and height join near piles to far piles
 EVERY = 2  # body-point frames: every 2nd frame of a stretch is read
 MIN_VALUES = 3  # values of each clue a player needs in a stretch
 MIN_WOBBLE = 6  # values a stretch needs to measure the wobble
-NEAR_DIMS = [0, -1]  # shorts lightness and height: what joins near piles to far piles
 FALLBACK_S = 1.0  # name_by_clues reads this far either side of the hit
 CLEAN_IOU = 0.05  # a picture is clean when the box overlaps nobody's less than this
 
 
 def patches(img: np.ndarray, kpts, box) -> dict[str, np.ndarray]:
-    """Pixels (BGR rows) of the shirt and shorts, cut by body points; missing parts left out."""
+    """Pixels (BGR rows) of the shirt, shorts, lower legs and head, cut by body points; missing
+    parts left out."""
     kp = np.asarray(kpts, float)
     ok = kp[:, 2] >= CONF
     x1, _, x2, _ = box
@@ -56,6 +64,7 @@ def patches(img: np.ndarray, kpts, box) -> dict[str, np.ndarray]:
         return img[max(b, 0) : min(d, H), max(a, 0) : min(c, W)].reshape(-1, 3)
 
     sh, hp, kn = mid((5, 6)), mid((11, 12)), mid((13, 14))
+    face = mid((0, 1, 2, 3, 4))
     w = max(abs(kp[5, 0] - kp[6, 0]) if ok[[5, 6]].all() else (x2 - x1) * 0.3, 4.0)
     out = {}
     if sh is not None and hp is not None:
@@ -65,6 +74,17 @@ def patches(img: np.ndarray, kpts, box) -> dict[str, np.ndarray]:
     if hp is not None and kn is not None:
         d = kn[1] - hp[1]
         out["shorts"] = rect(hp[0] - 0.4 * w, hp[1], hp[0] + 0.4 * w, hp[1] + 0.5 * d)
+    legs = [
+        rect(min(kp[k, 0], kp[a, 0]) - 0.12 * w, kp[k, 1],
+             max(kp[k, 0], kp[a, 0]) + 0.12 * w, kp[a, 1])
+        for k, a in ((13, 15), (14, 16)) if ok[k] and ok[a]
+    ]  # fmt: skip
+    if legs:
+        out["legs"] = np.concatenate(legs)
+    if face is not None:
+        out["head"] = rect(
+            face[0] - 0.35 * w, face[1] - 0.6 * w, face[0] + 0.35 * w, face[1] + 0.25 * w
+        )
     return {k: v for k, v in out.items() if len(v) >= 20}
 
 
@@ -81,13 +101,26 @@ def nose_height(cam, foot_m, nose_px) -> float:
     return float(2.0 * np.dot(np.asarray(nose_px) - a, d) / np.dot(d, d))
 
 
+def _needed() -> tuple[str, ...]:
+    return tuple(dict.fromkeys(SORT + JOIN))
+
+
 def _add(d: dict, img, q, cam) -> None:
     """One person q's clue values in one frame, added to d {clue: [values]}."""
     kp = np.asarray(q["kpts"])
-    if kp[0, 2] >= CONF and kp[[15, 16], 2].min() >= CONF:
+    if "height" in d and kp[0, 2] >= CONF and kp[[15, 16], 2].min() >= CONF:
         d["height"].append(np.array([nose_height(cam, q["foot_m"], kp[0, :2])]))
     for part, px in patches(img, q["kpts"], q["box"]).items():
-        d[part].append(lab(px).mean(0))
+        if f"{part} colour" in d or f"{part} pattern" in d:
+            L = lab(px)
+            if f"{part} colour" in d:
+                d[f"{part} colour"].append(L.mean(0))
+            if f"{part} pattern" in d:
+                d[f"{part} pattern"].append(np.array([L[:, 0].std()]))
+        if f"{part} groups" in d:
+            g = _bins(px)
+            if g is not None:
+                d[f"{part} groups"].append(g)
 
 
 class Clues:
@@ -114,7 +147,7 @@ class Clues:
                     q = poses[i]["people"][j]
                     if q.get("kpts") is None or q.get("foot_m") is None:
                         continue
-                    _add(vals.setdefault((n, k), {c: [] for c in CLUES}), img, q, cam)
+                    _add(vals.setdefault((n, k), {c: [] for c in _needed()}), img, q, cam)
             elif not cap.grab():
                 break
             f += 1
@@ -124,13 +157,20 @@ class Clues:
                 np.median(np.linalg.norm(np.array(v[c]) - np.mean(v[c], 0), axis=1))
                 for v in vals.values() if len(v[c]) >= MIN_WOBBLE
             ]))
-            for c in CLUES
+            for c in _needed()
         }  # fmt: skip
-        self.vec = {
-            key: np.concatenate([np.median(v[c], 0) / self.wobble[c] for c in CLUES])
+        med = {
+            key: {c: np.median(v[c], 0) / self.wobble[c] for c in v if len(v[c]) >= MIN_VALUES}
             for key, v in vals.items()
-            if all(len(v[c]) >= MIN_VALUES for c in CLUES)
         }
+        self.vec = {  # (stretch, number) -> the SORT clues side by side
+            key: np.concatenate([m[c] for c in SORT])
+            for key, m in med.items() if all(c in m for c in SORT)
+        }  # fmt: skip
+        self.join = {  # (stretch, number) -> shorts lightness, height
+            key: np.array([m["shorts colour"][0], m["height"][0]])
+            for key, m in med.items() if all(c in m for c in JOIN)
+        }  # fmt: skip
         self.refs: dict[tuple[int, bool], np.ndarray] = {}
 
     def at_hit(self, number: int, f: int, fps: float) -> tuple[dict | None, bool | None]:
@@ -141,7 +181,7 @@ class Clues:
                if number in tracks[i].values()]  # fmt: skip
         if not idx:
             return None, None
-        d = {c: [] for c in CLUES}
+        d = {c: [] for c in SORT}
         ys = []
         want = {int(pf[i]): i for i in idx}
         cap = cv2.VideoCapture(str(self.video))
@@ -197,7 +237,19 @@ def two_piles(X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _gap(x: np.ndarray, y: np.ndarray) -> float:
-    return float(np.linalg.norm(x[NEAR_DIMS] - y[NEAR_DIMS]))
+    return float(np.linalg.norm(x - y))
+
+
+def _join_means(stretches, ns, person, clues: Clues):
+    """Average shorts lightness and height of each pile's players (person 0, person 1)."""
+    by = {0: [], 1: []}
+    for n in ns:
+        for k in stretches[n].numbers:
+            if (n, k) in clues.join:
+                by[person[n][k]].append(clues.join[n, k])
+    if not by[0] or not by[1]:
+        return None, None
+    return np.mean(by[0], 0), np.mean(by[1], 0)
 
 
 def persons(stretches, clues: Clues, pairings):
@@ -226,10 +278,15 @@ def persons(stretches, clues: Clues, pairings):
             for n, w in zip(ns, way, strict=True):
                 a, b = stretches[n].numbers
                 person[n] = {a: int(w), b: int(not w)}
-            piles[team, near] = (c1, c2, ns)
+            piles[team, near] = ns
     for team in set(team_of.values()):  # join near piles to far piles
         if (team, True) in piles and (team, False) in piles:
-            (n1, n2, _), (f1, f2, fns) = piles[team, True], piles[team, False]
+            (n1, n2), (f1, f2) = (
+                _join_means(stretches, piles[team, s], person, clues) for s in (True, False)
+            )
+            fns = piles[team, False]
+            if n1 is None or f1 is None:
+                continue
             if _gap(n1, f2) + _gap(n2, f1) < _gap(n1, f1) + _gap(n2, f2):
                 for n in fns:
                     person[n] = {k: 1 - p for k, p in person[n].items()}
@@ -265,9 +322,13 @@ def name_by_clues(clues: Clues, team: set, number: int, f: int, fps: float) -> i
     v, near = clues.at_hit(number, f, fps)
     if v is None:
         return None
+    dims, at = {}, 0
+    for c in SORT:  # where each clue sits in a SORT vector
+        size = 16 if c.endswith("groups") else 3 if c.endswith("colour") else 1
+        dims[c], at = slice(at, at + size), at + size
     cost = {}
     for g in team:
         ref = clues.refs.get((g, near))
         if ref is not None:
-            cost[g] = sum(float(np.linalg.norm(v[c] - ref[DIMS[c]])) for c in v)
+            cost[g] = sum(float(np.linalg.norm(v[c] - ref[dims[c]])) for c in v)
     return min(cost, key=cost.get) if len(cost) == 2 else None

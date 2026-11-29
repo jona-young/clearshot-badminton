@@ -10,10 +10,10 @@ taken from labels:
                 from the video; the look model learns the match and links the rallies; the
                 serve rules name partners (clearshot.serve_rules); then each rally is cut
                 into stretches where partners stay apart (clearshot.stretches), and each
-                team's stretches are sorted by clothes and height (clearshot.clues)
+                team's stretches are sorted by clothes colours (clearshot.clues)
   4. who hit    the which-of-2 model picks the hitter among the hitting side's players
                 (clearshot.hit_detect.who); their name is the one their stretch gives them, or,
-                where no stretch holds them, the closer by clothes and height of their
+                where no stretch holds them, the closer by clothes colours of their
                 team's two names, else the closer by look
 
 Names are 1-4, the same for one person all match; the code doesn't know who they are.

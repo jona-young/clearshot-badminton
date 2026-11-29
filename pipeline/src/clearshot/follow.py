@@ -45,6 +45,35 @@ def in_play_area(foot_m) -> bool:
     )
 
 
+STILL_GRID_PX = 10  # boxes this close in every corner count as the same place
+STILL_SHARE = 0.10  # a box in one place in this share of a video's pose frames is not a player
+
+
+def still_people(poses: list[dict]) -> set[tuple[int, int]]:
+    """(pose index, person index) of boxes in the play area that stay in the same pixels for a
+    big share of the video (STILL_SHARE): things on the floor the body-point detector takes for
+    a person, as the object by the near sideline in BR11 (43% of pose frames). A real player
+    never stands in one spot that long: elsewhere on BR01-13 and the bench clips the most any
+    box in the play area repeats is 4% (BR07 has a second object behind a back line, 12%)."""
+    keys: dict[tuple[int, int], tuple[int, ...]] = {}
+    count: dict[tuple[int, ...], int] = {}
+    for i, p in enumerate(poses):
+        here = set()
+        for j, q in enumerate(p["people"]):
+            if q.get("foot_m") is None or not in_play_area(q["foot_m"]):
+                continue
+            k = tuple(int(v) for v in np.round(np.asarray(q["box"], float) / STILL_GRID_PX))
+            keys[i, j] = k
+            here.add(k)
+        for k in here:
+            count[k] = count.get(k, 0) + 1
+    need = STILL_SHARE * len(poses)
+    core = {k for k, v in count.items() if v >= need}  # one place, alone, that often
+    near = list(itertools.product((-1, 0, 1), repeat=4))
+    still = {tuple(a + d for a, d in zip(k, ds)) for k in core for ds in near}  # + next places
+    return {ij for ij, k in keys.items() if k in still}
+
+
 def follow(
     poses: list[dict], fps: float, looks: dict | None = None, n: int = N_PLAYERS
 ) -> list[dict[int, int]]:
@@ -53,8 +82,10 @@ def follow(
     Tracks start on the first pose frame with exactly n people in the play area, numbered
     near side first, then left to right. looks ({(pose index, person index): look}, from
     clearshot.looks) adds how alike the colours are: each track learns its player's colours
-    while the player stands clear of others, and a person whose colours differ costs more."""
+    while the player stands clear of others, and a person whose colours differ costs more.
+    Boxes that stay in one place much of the video (still_people) are never players."""
     looks = looks or {}
+    still = still_people(poses)
     model = None
     out: list[dict[int, int]] = [{} for _ in poses]
     pos = vel = None
@@ -64,7 +95,7 @@ def follow(
         cand = [
             (j, np.asarray(q["foot_m"], float))
             for j, q in enumerate(p["people"])
-            if q.get("foot_m") is not None and in_play_area(q["foot_m"])
+            if q.get("foot_m") is not None and in_play_area(q["foot_m"]) and (i, j) not in still
         ]
         if pos is None:
             if len(cand) != n:

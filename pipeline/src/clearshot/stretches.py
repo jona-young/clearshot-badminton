@@ -12,6 +12,10 @@ persons: at each stretch, each person's latest pictures are compared one by one 
 number's pictures there (clearshot.look_model fingerprints), and the persons go to the numbers
 whose pictures are most alike. Only at the end do the persons get names: the ones most serves
 give them.
+
+The pipeline (clearshot.hit_names) sorts the stretches by clothes and height instead
+(clearshot.clues.persons) and keeps only the naming by serves (name_persons); chain_names'
+walk by look stays for the bench's comparisons (bench/hit_who.py).
 """
 
 from __future__ import annotations
@@ -157,6 +161,23 @@ def chain_names(
                 if ix:
                     key = (team, cur[k])
                     bank[key] = np.concatenate([bank.get(key, fp[:0]), fp[ix]])[-BANK:]
+    name_persons(
+        stretches, person, first_name, poses, fp, meta, pairings, serves, reach, serve_near, votes
+    )
+
+
+def name_persons(
+    stretches: list[Stretch], person: dict[int, dict[int, int]], first_name: dict[frozenset, int],
+    poses, fp: np.ndarray, meta: np.ndarray, pairings, serves=None, reach: float = 0,
+    serve_near=None, votes: dict[frozenset, np.ndarray] | None = None,
+) -> None:  # fmt: skip
+    """Step 2 of chain_names: give each team's persons (person: stretch -> {number: 0 or 1};
+    first_name: team -> the name person 0 starts as) the names the serves vote for, and fill
+    each stretch's names. Without serves, `votes` (team -> [person 0 is the first name, is the
+    other]) decide. Stretches not in `person` keep the saved names."""
+    pics = pictures(stretches, poses, meta)
+    if votes is None:
+        votes = {t: np.zeros(2) for t in first_name}
     if serves is not None:
         gallery: dict[tuple, list] = {}  # (team, person) -> all their pictures in stretches
         for n, ps in person.items():

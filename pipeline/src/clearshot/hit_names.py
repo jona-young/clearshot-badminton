@@ -8,11 +8,13 @@ taken from labels:
                 rally; its first hit is the serve, and that hit's side is the serving side
   3. players    the follower (clearshot.follow) numbers the players; pictures of each are cut
                 from the video; the look model learns the match and links the rallies; the
-                serve rules name partners (clearshot.serve_rules); then each team's two
-                partners are followed by look across crossings (clearshot.stretches)
+                serve rules name partners (clearshot.serve_rules); then each rally is cut
+                into stretches where partners stay apart (clearshot.stretches), and each
+                team's stretches are sorted by clothes and height (clearshot.clues)
   4. who hit    the which-of-2 model picks the hitter among the hitting side's players
                 (clearshot.hit_detect.who); their name is the one their stretch gives them, or,
-                where no stretch holds them, the closer by look of their team's two names
+                where no stretch holds them, the closer by clothes and height of their
+                team's two names, else the closer by look
 
 Names are 1-4, the same for one person all match; the code doesn't know who they are.
 `rallies` can be given instead of step 2 (the bench feeds the labelled rallies to compare).
@@ -27,10 +29,13 @@ import cv2
 import numpy as np
 
 from clearshot import stretches
+from clearshot.clues import Clues, keep_refs, name_by_clues, persons
+from clearshot.court import CourtPlane
 from clearshot.follow import follow, rally_sides, serve_fronts
 from clearshot.hit_detect.features import STEP_HZ, features, peaks
 from clearshot.live_dead.run import live_per_frame
 from clearshot.phase0.pose import iou_matrix
+from clearshot.physics.calibrate import calibrate_court
 from clearshot.serve_rules import apply_rules
 from clearshot.shot_finder import LIVE_AFTER_S, LIVE_BEFORE_S, LIVE_CUTOFF
 from clearshot.weights import weights_dir
@@ -336,10 +341,16 @@ def hit_names(
     named = apply_rules(linked, fronts, rule_near, team_of, looks, cosine, uneven=uneven)
     stretch_net = LookNet.load(weights_dir() / STRETCH_LOOK_MODEL, device)
     sts = stretches.cut(poses, tracks, spans, sides)
-    stretches.chain_names(
-        sts, poses, stretch_net.fingerprints(dense, device), dmeta, named,
+    cam, _ = calibrate_court(
+        CourtPlane.from_dict(doc["court"]), doc["video"]["width"], doc["video"]["height"]
+    )
+    clues = Clues(poses, tracks, sts, video, cam)
+    person, first_name = persons(sts, clues, named)
+    stretches.name_persons(
+        sts, person, first_name, poses, stretch_net.fingerprints(dense, device), dmeta, named,
         [s for s, _ in spans], SERVE_REACH_S * fps, detected_near,
     )  # fmt: skip
+    keep_refs(sts, clues)
     by_name: dict[int, list] = {}
     for c_, (r, k, _) in enumerate(meta):
         g = named[r].get(int(k))
@@ -362,7 +373,11 @@ def hit_names(
                 k = int(who(torch.from_numpy(pair[None]).to(device))[0].argmax())
             h.number = cands[k]
             h.player = stretches.name_at(sts, poses, h.rally, h.number, h.frame)
-            if h.player is None:  # no stretch holds them: the closer of their team's names
+            if h.player is None:  # no stretch holds them: their team's name closer by clues
+                g = named[h.rally].get(h.number)
+                team = next((t for t in first_name if g in t), set())
+                h.player = name_by_clues(clues, team, h.number, h.frame, fps)
+            if h.player is None:  # no clean frames: the closer of their team's names by look
                 team = {named[h.rally].get(int(c)) for c in cands} - {None}
                 options = (
                     [g for g in team if g in name_looks] if len(team) == 2 else list(name_looks)

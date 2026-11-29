@@ -39,7 +39,7 @@ HIT_DETECTORS = [f"hit_detect_nomoments_s{s}.pt" for s in range(5)]
 HIT_CUTOFF = 0.4  # the panel's averaged hit score must reach this
 MIN_GAP_S = 0.25  # hits are never closer than ~0.28 s
 WHO_MODEL = "hit_who.pt"
-LOOK_MODEL = "look_a.pt"  # learns the match, links rallies
+LOOK_MODEL = "look_far.pt"  # learns the match, links rallies (bench/look_model.py --far)
 STRETCH_LOOK_MODEL = "look_hit_nr.pt"  # follows partners across crossings; fills in jumpers
 MODEL_INFO = [
     {"name": f"Clearshot {what}", "weights": w, "license": "own"}

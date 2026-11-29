@@ -28,7 +28,7 @@ export default function Home() {
             </div>
           </BlurFade>
           <BlurFade delay={0.1}>
-            <h1 className="mt-6 text-5xl font-semibold tracking-tight md:text-6xl">{site.tagline}</h1>
+            <h1 className="mt-6 text-5xl font-extrabold tracking-tighter md:text-6xl">{site.tagline}</h1>
           </BlurFade>
           <BlurFade delay={0.2}>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">{site.description}</p>
@@ -49,7 +49,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-5xl grid-cols-2 gap-6 px-4 py-10 text-center md:grid-cols-4">
           {setupNumbers.map((n) => (
             <div key={n.label}>
-              <p className="text-3xl font-semibold tracking-tight">
+              <p className="text-3xl font-extrabold tracking-tighter">
                 <NumberTicker value={n.value} />
                 {n.suffix}
               </p>
@@ -62,7 +62,7 @@ export default function Home() {
       {/* Features */}
       <section className="mx-auto max-w-6xl px-4 py-20">
         <BlurFade inView>
-          <h2 className="text-center text-3xl font-semibold tracking-tight">What you get</h2>
+          <h2 className="text-center text-3xl font-extrabold tracking-tighter">What you get</h2>
         </BlurFade>
         <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {features.map((f, i) => (
@@ -82,16 +82,16 @@ export default function Home() {
       <section className="bg-muted/40">
         <div className="mx-auto max-w-5xl px-4 py-20">
           <BlurFade inView>
-            <h2 className="text-center text-3xl font-semibold tracking-tight">How it works</h2>
+            <h2 className="text-center text-3xl font-extrabold tracking-tighter">How it works</h2>
           </BlurFade>
           <ol className="mt-10 grid gap-8 md:grid-cols-3">
             {steps.map((s, i) => (
               <BlurFade key={s.title} inView delay={0.1 * i}>
                 <li className="text-center">
-                  <span className="mx-auto flex size-10 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">
+                  <span className="mx-auto flex size-10 items-center justify-center rounded-full border-2 border-foreground bg-volt font-mono font-bold text-foreground">
                     {i + 1}
                   </span>
-                  <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
+                  <h3 className="mt-4 text-lg font-extrabold">{s.title}</h3>
                   <p className="mt-2 text-muted-foreground">{s.body}</p>
                 </li>
               </BlurFade>
@@ -130,7 +130,7 @@ export default function Home() {
       {/* Call to action */}
       <section className="border-t">
         <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center">
-          <h2 className="text-3xl font-semibold tracking-tight">See a rally in 3D</h2>
+          <h2 className="text-3xl font-extrabold tracking-tighter">See a rally in 3D</h2>
           <p className="mt-3 text-muted-foreground">
             The demo plays a simulated match. Drag to walk around the court.
           </p>

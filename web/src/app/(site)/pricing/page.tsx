@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { DraftNotice, PageHeader } from "@/components/site/PageHeader";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { clubTiers, currency, playerTiers, pricingIsDraft, pricingNotes, type Tier } from "@/content/site";
 
 export const metadata: Metadata = {
@@ -15,15 +15,14 @@ export const metadata: Metadata = {
 
 function TierCard({ tier }: { tier: Tier }) {
   return (
-    <Card className="relative h-full overflow-hidden">
-      {tier.highlight && <BorderBeam size={120} duration={8} />}
+    <Card className={cn("relative h-full overflow-hidden", tier.highlight && "bg-[#F6FBE3] shadow-[6px_6px_0_var(--volt)]")}>
       <CardHeader>
         <CardTitle>{tier.name}</CardTitle>
         <CardDescription>{tier.for}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <div>
-          <span className="text-4xl font-semibold tracking-tight">{tier.price}</span>
+          <span className="text-4xl font-extrabold tracking-tighter">{tier.price}</span>
           {tier.period && <span className="ml-1 text-sm text-muted-foreground">{tier.period}</span>}
           {tier.yearly && <p className="text-sm text-muted-foreground">{tier.yearly}</p>}
         </div>
@@ -65,7 +64,7 @@ export default function PricingPage() {
       )}
 
       <section className="mx-auto max-w-6xl px-4">
-        <h2 className="text-2xl font-semibold tracking-tight">For players</h2>
+        <h2 className="text-2xl font-extrabold tracking-tighter">For players</h2>
         <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {playerTiers.map((t) => (
             <TierCard key={t.name} tier={t} />
@@ -74,7 +73,7 @@ export default function PricingPage() {
       </section>
 
       <section className="mx-auto mt-16 max-w-6xl px-4">
-        <h2 className="text-2xl font-semibold tracking-tight">For clubs and coaches</h2>
+        <h2 className="text-2xl font-extrabold tracking-tighter">For clubs and coaches</h2>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {clubTiers.map((t) => (
             <TierCard key={t.name} tier={t} />

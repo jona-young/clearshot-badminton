@@ -88,12 +88,35 @@ def augment(x: torch.Tensor, rng: np.random.Generator) -> torch.Tensor:
     return xp[:, :, dy : dy + x.shape[2], dx : dx + x.shape[3]].clamp(0, 1)
 
 
-def train_step(net: LookNet, opt, crops: np.ndarray, picks: list, rng, device: str) -> float:
+FAR_SHARE = 0.5  # share of training pictures made to look far away (far_look)
+FAR_SCALE = (0.3, 0.6)  # shrunk to this share of their size, then blown back up
+FAR_CONTRAST = (0.7, 1.0)  # colours pulled this far towards the picture's average
+
+
+def far_look(x: torch.Tensor, rng: np.random.Generator) -> torch.Tensor:
+    """Make FAR_SHARE of the pictures look far away: shrink and blow back up (blurry), duller
+    colours. The camera sees near players' backs and far players' fronts, and small details
+    such as a print on a shirt's back differ between the two; a model trained on blurred copies
+    leans on what both ends show (shirt colour, shorts or skirt, legs, hair). Example: BR12,
+    game-2 pictures matched to their own player's game-1 pictures 20% -> 54-60%."""
+    n, _, h, w = x.shape
+    pick = torch.from_numpy(rng.random(n) < FAR_SHARE).to(x.device)
+    s = float(rng.uniform(*FAR_SCALE))
+    small = nn.functional.interpolate(x, size=(max(8, int(h * s)), max(4, int(w * s))), mode="area")
+    y = nn.functional.interpolate(small, size=(h, w), mode="bilinear", align_corners=False)
+    m = y.mean((1, 2, 3), keepdim=True)
+    y = m + (y - m) * float(rng.uniform(*FAR_CONTRAST))
+    return torch.where(pick[:, None, None, None], y.clamp(0, 1), x)
+
+
+def train_step(
+    net: LookNet, opt, crops: np.ndarray, picks: list, rng, device: str, far: bool = False
+) -> float:
     """One step on some groups. A group is a list with one array of picture indices per
     player; inside a group they are different people (e.g. the 4 numbers of one rally, or the
     named players of one match). Each picture's fingerprint is pulled towards the furthest
     picture of its own player and away from the nearest picture of another player in its
-    group, by at least MARGIN."""
+    group, by at least MARGIN. far: also make some pictures look far away (far_look)."""
     idx, grp, num = [], [], []
     for gi, g in enumerate(picks):
         for k, ix in enumerate(g):
@@ -101,7 +124,8 @@ def train_step(net: LookNet, opt, crops: np.ndarray, picks: list, rng, device: s
             grp += [gi] * PER_PLAYER
             num += [k] * PER_PLAYER
     net.train()
-    f = net(augment(to_tensor(crops[np.array(idx)], device), rng))
+    x = augment(to_tensor(crops[np.array(idx)], device), rng)
+    f = net(far_look(x, rng) if far else x)
     grp_t = torch.tensor(grp, device=device)
     num_t = torch.tensor(num, device=device)
     d = torch.cdist(f, f)

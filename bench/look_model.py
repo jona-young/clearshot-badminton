@@ -99,7 +99,7 @@ def train(
         if named:  # whole matches: the same player across rallies is one person
             k = min(args.matches, len(named))
             picks += [named[g] for g in rng.choice(len(named), k, replace=False)]
-        loss = train_step(net, opt, crops, picks, rng, device)
+        loss = train_step(net, opt, crops, picks, rng, device, far=args.far)
         sched.step()
         if it % 500 == 0 or it == args.iters:
             print(f"  step {it}/{args.iters}  loss {loss:.4f}", flush=True)
@@ -266,6 +266,11 @@ def main() -> None:
         "at their hits are one person all match",
     )  # fmt: skip
     ap.add_argument(
+        "--far", action="store_true",
+        help="make half the training pictures look far away (clearshot.look_model.far_look), so "
+        "players are known from both ends: the camera sees near backs and far fronts",
+    )  # fmt: skip
+    ap.add_argument(
         "--no-rallies", dest="use_rallies", action="store_false",
         help="don't learn from 'same number in a rally = same person' (partners' numbers can "
         "swap mid-rally)",
@@ -319,7 +324,13 @@ def main() -> None:
         if args.clicks or args.hitters:
             print(f"  with {len(named)} groups of named players (whole matches)")
         net = train(crops, grps, args, device, named)
-        net.save(args.save, trained_on=args.train, clicks=args.clicks, hitters=args.hitters)
+        net.save(
+            args.save,
+            trained_on=args.train,
+            clicks=args.clicks,
+            hitters=args.hitters,
+            far=args.far,
+        )
         print(f"saved {args.save}")
 
     print("\nServers and partners (from your clicks) whose name holds all match")

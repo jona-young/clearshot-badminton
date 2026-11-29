@@ -1,10 +1,11 @@
-"""Shot type labeller: one key per hit says what kind of shot it is.
+"""Shot type labeller: per hit, one key for the kind of shot and one for forehand or backhand.
 
 Works on the training matches and the bench clips. Every hit is already labelled
 (train/labels/<match>.json, built by bench/hit_label.py, or bench/labels/<clip>.json). This tool
 jumps from hit to hit and loops the moment slowed down: from just before the racket meets the
-shuttle until the next hit (at most 2.5 s), so you see where the shuttle goes. Press the key for
-the shot type and it moves to the next hit. The serve (first hit of each rally) is filled in.
+shuttle until the next hit (at most 2.5 s), so you see where the shuttle goes. Hold a key to see
+its name big on the video; let go to save it. A hit moves on once it has a type and a hand. The
+serve's type (first hit of each rally) is filled in, so it only needs a hand.
 Progress and result: train/labels/shots/<match>.json, or bench/labels/shots/<clip>.json for a
 bench clip (autosave every 30 s, Ctrl+S, and on quit); reopening carries on at the first hit
 without a type.
@@ -25,13 +26,18 @@ Shot types (what the shuttle does after the hit, not what came before it)
   k  net kill   fast, downwards, at the net
   u  unsure     can't tell (shuttle hidden, mishit, ...)
 
+Forehand or backhand (the side of the body the racket meets the shuttle on)
+  f  forehand
+  h  backhand
+  x  can't tell
+
 Other keys
   space               pause / play the loop again from its start
   left / right        previous / next frame (pauses; shift: 10 frames)
   [ / ]               play slower / faster
   , / .               previous / next hit
   g                   next hit without a type
-  Backspace           clear this hit's type
+  Backspace           clear this hit's type and hand
   Ctrl+S              save          Esc / close window   save and quit
 """
 
@@ -64,6 +70,7 @@ def where(match: str) -> tuple[Path, Path, Path]:
         root / "labels" / "shots" / f"{match}.json",
     )
 
+
 sys.path.insert(0, str(BENCH))
 
 from shuttle_label import Frames  # noqa: E402
@@ -80,10 +87,17 @@ TYPES = {
     "k": "net_kill",
     "u": "unsure",
 }
+HANDS = {"f": "forehand", "h": "backhand", "x": "unsure"}
 SERVE = "serve"
+RELEASE_MS = 80  # a key-up followed by a key-down within this time is the key repeating, not let go
 BEFORE_S = 0.3  # the loop starts this long before the hit
 AFTER_NEXT_S = 0.15  # and ends this long after the next hit (or the rally end)
 MAX_S = 2.5  # but at most this long after the hit
+
+
+FONT_BIG = ("Helvetica", 72, "bold")
+FONT_MID = ("Helvetica", 28, "bold")
+FONT_SMALL = ("Helvetica", 15)
 
 
 class ShotWork:
@@ -104,25 +118,32 @@ class ShotWork:
                 self.hits.append((h["frame"], h["player_id"], k, j, frames[j + 1]))
         self.n_rallies = len(labels["rallies"])
         self.types: dict[int, str] = {}
+        self.hands: dict[int, str] = {}
         if self.path.exists():
-            self.types = {int(f): t for f, t in json.loads(self.path.read_text())["types"]}
+            saved = json.loads(self.path.read_text())
+            self.types = {int(f): t for f, t in saved["types"]}
+            self.hands = {int(f): h for f, h in saved.get("hands", [])}
         for f, _, _, j, _ in self.hits:
             if j == 0:
                 self.types[f] = SERVE
         self.dirty = False
 
+    def done(self, f: int) -> bool:
+        return f in self.types and f in self.hands
+
     def first_todo(self, after: int = -1) -> int | None:
-        todo = [i for i, h in enumerate(self.hits) if h[0] not in self.types and i > after]
-        todo = todo or [i for i, h in enumerate(self.hits) if h[0] not in self.types]
+        todo = [i for i, h in enumerate(self.hits) if not self.done(h[0]) and i > after]
+        todo = todo or [i for i, h in enumerate(self.hits) if not self.done(h[0])]
         return todo[0] if todo else None
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         doc = {
             "kind": "clearshot.train.shot_types",
-            "version": 1,
+            "version": 2,
             "clip": self.match,
             "types": sorted([f, t] for f, t in self.types.items()),
+            "hands": sorted([f, h] for f, h in self.hands.items()),
         }
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
@@ -145,15 +166,15 @@ class App:
 
         self.root = tk.Tk()
         self.root.title(f"Clearshot shot type labeller: {match}")
-        sw, sh = self.root.winfo_screenwidth() - 40, self.root.winfo_screenheight() - 200
+        sw, sh = self.root.winfo_screenwidth() - 40, self.root.winfo_screenheight() - 240
         self.s = min(sw / self.w, sh / self.h, 1.0)
         self.dw, self.dh = int(self.w * self.s), int(self.h * self.s)
         self.canvas = tk.Canvas(
             self.root, width=self.dw, height=self.dh + 18, highlightthickness=0, bg="black"
         )
         self.canvas.pack()
-        self.status = tk.Label(self.root, font=("TkFixedFont", 11), anchor="w", justify="left")
-        self.status.pack(fill="x")
+        self.status = tk.Label(self.root, font=FONT_SMALL, anchor="w", justify="left")
+        self.status.pack(fill="x", padx=8)
 
         self.k = 0  # which hit
         self.i = 0  # which frame
@@ -163,10 +184,14 @@ class App:
         self.img_main = self.img_tl = None
         self.last_save = time.monotonic()
         self.after_id = None
+        self.held: str | None = None  # the type or hand key being held down
+        self.release_id = None
+        self.last_done = ""  # what the previous hit got, shown on the next one
 
         r = self.root
-        for key, t in TYPES.items():
-            r.bind(key, lambda e, t=t: self.set_type(t))
+        for key in [*TYPES, *HANDS]:
+            r.bind(f"<KeyPress-{key}>", lambda e, k=key: self.key_down(k))
+            r.bind(f"<KeyRelease-{key}>", lambda e, k=key: self.key_up(k))
         r.bind("<space>", self.toggle_play)
         r.bind("[", lambda e: self.speed(-1))
         r.bind("]", lambda e: self.speed(+1))
@@ -243,26 +268,67 @@ class App:
 
     # ---- edits ------------------------------------------------------------------------------
 
+    def key_down(self, key: str) -> None:
+        """Holding a key shows its name big on the video; nothing is saved yet."""
+        if self.release_id is not None:  # the key repeating while held
+            self.root.after_cancel(self.release_id)
+            self.release_id = None
+        if self.held != key:
+            self.held = key
+            self.render()
+
+    def key_up(self, key: str) -> None:
+        """Letting go saves it (after a short wait, so a repeating held key isn't let go)."""
+        if self.release_id is not None:
+            self.root.after_cancel(self.release_id)
+        self.release_id = self.root.after(RELEASE_MS, lambda: self.let_go(key))
+
+    def let_go(self, key: str) -> None:
+        self.release_id = None
+        if self.held != key:
+            return
+        self.held = None
+        if key in TYPES:
+            self.set_type(TYPES[key])
+        else:
+            self.set_hand(HANDS[key])
+
     def set_type(self, t: str) -> None:
         w = self.work
         f, _, _, j, _ = w.hits[self.k]
         if j == 0:
-            self.msg = "the serve is filled in; , / . move between hits"
+            self.msg = "the serve's type is filled in: press f, h or x for the hand"
             self.render()
             return
         w.types[f] = t
+        self.saved_edit()
+
+    def set_hand(self, hand: str) -> None:
+        self.work.hands[self.work.hits[self.k][0]] = hand
+        self.saved_edit()
+
+    def saved_edit(self) -> None:
+        """After a type or hand: move on once the hit has both, else wait for the other one."""
+        w = self.work
+        f, _, _, j, _ = w.hits[self.k]
         w.dirty = True
         if time.monotonic() - self.last_save > 30:
             self.save()
-        self.msg = f"hit at frame {f}: {t}"
-        self.next_todo()
+        if w.done(f):
+            self.last_done = f"hit {j + 1}: {self.label(f)}"
+            self.next_todo()
+        else:
+            self.render()
 
     def clear_type(self, _e=None) -> None:
         w = self.work
         f, _, _, j, _ = w.hits[self.k]
-        if j > 0 and w.types.pop(f, None):
+        gone = w.hands.pop(f, None)
+        if j > 0:
+            gone = w.types.pop(f, None) or gone
+        if gone:
             w.dirty = True
-            self.msg = "type cleared"
+            self.msg = "cleared"
         self.render()
 
     def save(self) -> None:
@@ -292,8 +358,45 @@ class App:
         self.img_main = self.photo(img)
         self.canvas.delete("all")
         self.canvas.create_image(0, 0, image=self.img_main, anchor="nw")
+        self.draw_overlay()
         self.draw_timeline()
         self.draw_status()
+
+    def label(self, f: int) -> str:
+        t = self.work.types.get(f)
+        hand = self.work.hands.get(f)
+        t = t.replace("_", " ").upper() if t else "TYPE ?"
+        hand = {"forehand": "FOREHAND", "backhand": "BACKHAND", "unsure": "HAND UNSURE"}.get(
+            hand, "HAND ?"
+        )
+        return f"{t} · {hand}"
+
+    def text(self, x: int, y: int, s: str, font, fill: str, anchor: str = "nw") -> None:
+        """Text on the video, on a dark box so it reads on any background."""
+        item = self.canvas.create_text(x, y, text=s, font=font, fill=fill, anchor=anchor)
+        x1, y1, x2, y2 = self.canvas.bbox(item)
+        box = self.canvas.create_rectangle(x1 - 10, y1 - 4, x2 + 10, y2 + 4, fill="black", width=0)
+        self.canvas.tag_lower(box, item)
+
+    def draw_overlay(self) -> None:
+        """What this hit is and has so far (top), the held key (middle), HIT on the hit frame."""
+        w = self.work
+        f, pid, rk, j, _ = w.hits[self.k]
+        top = f"rally {rk + 1}/{w.n_rallies} · hit {j + 1} by {pid}"
+        self.text(14, 12, top, FONT_MID, "white")
+        need = "yellow" if not w.done(f) else "#7CFC00"
+        self.text(14, 62, self.label(f), FONT_MID, need)
+        if self.last_done:
+            self.text(self.dw - 14, 12, f"before: {self.last_done}", FONT_SMALL, "#BBBBBB", "ne")
+        if abs(self.i - f) <= 2:
+            self.text(self.dw - 14, self.dh - 14, "HIT", FONT_MID, "#FF4040", "se")
+        if self.held is not None:
+            name = TYPES.get(self.held) or HANDS[self.held]
+            name = {"unsure": "UNSURE"}.get(name, name.replace("_", " ").upper())
+            if self.held in HANDS and self.held == "x":
+                name = "HAND: CAN'T TELL"
+            self.text(self.dw // 2, 20, name, FONT_BIG, "yellow", "n")
+            self.text(self.dw // 2, 142, "let go to save", FONT_SMALL, "white", "center")
 
     def draw_timeline(self) -> None:
         """The loop as a bar: grey = before the hit, red tick = the hit, yellow = now."""
@@ -309,32 +412,31 @@ class App:
 
     def draw_status(self) -> None:
         w = self.work
-        f, pid, rk, j, _ = w.hits[self.k]
+        f = w.hits[self.k][0]
         t = f / self.frames.fps
-        done = sum(1 for h in w.hits if h[0] in w.types)
-        typed = w.types.get(f, "no type yet")
+        done = sum(1 for h in w.hits if w.done(h[0]))
         when = "HIT" if abs(self.i - f) <= 2 else f"{self.i - f:+d} frames from the hit"
         play = f"PLAYING {self.play_fps} fps" if self.playing else f"paused ({self.play_fps} fps)"
-        keys = "  ".join(f"{k} {t.replace('_', ' ')}" for k, t in TYPES.items())
+        keys = "   ".join(f"{k} {t.replace('_', ' ')}" for k, t in TYPES.items())
         self.status.config(
-            text=f"rally {rk + 1}/{w.n_rallies}  hit {j + 1} by {pid}  at "
-            f"{int(t // 60)}:{t % 60:05.2f} (frame {f}):  {typed.upper().replace('_', ' ')}"
-            f"   [{when}]\n"
-            f"hits with a type {done}/{len(w.hits)}   {play}   "
+            text=f"type:  {keys}\n"
+            "hand:  f forehand   h backhand   x can't tell\n"
+            f"hits done {done}/{len(w.hits)}   {play}   [{when}]   at "
+            f"{int(t // 60)}:{t % 60:05.2f} (frame {f})   "
             f"{'unsaved' if w.dirty else 'saved'}   {self.msg}\n"
-            f"{keys}\n"
             "space pause/replay | arrows step | [ ] speed | , . prev/next hit | "
-            "g next without type | Backspace clear"
+            "g next not done | Backspace clear"
         )
         self.msg = ""
 
 
 def count(match: str) -> None:
     w = ShotWork(match)
-    c = Counter(w.types.get(f, "no type yet") for f, *_ in w.hits)
     print(f"{match}: {len(w.hits)} hits")
-    for t, n in c.most_common():
-        print(f"  {t:12s} {n:4d}  {n / len(w.hits):5.1%}")
+    for what, d in (("type", w.types), ("hand", w.hands)):
+        c = Counter(d.get(f, f"no {what} yet") for f, *_ in w.hits)
+        for t, n in c.most_common():
+            print(f"  {t:12s} {n:4d}  {n / len(w.hits):5.1%}")
 
 
 def main() -> None:

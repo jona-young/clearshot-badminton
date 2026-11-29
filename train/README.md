@@ -51,18 +51,23 @@ The code's own hits are shown as drafts, so most hits only need checking.
 
 ## Labelling shot types (for the shot type model)
 
-One key per hit says what kind of shot it is. Needs every hit labelled (above); about 2 s per
-hit, ~10 min per match.
+Per hit, one key says what kind of shot it is and one says forehand or backhand. Needs every
+hit labelled (above); about 4 s per hit, ~20-25 min per match.
 
     uv run --project pipeline python bench/shot_label.py BR01
 
 It loops each hit slowed down, from just before the racket meets the shuttle until the next
 hit, with a red border on the hit itself. The type is what the shuttle does after the hit, not
-what came before it (a drive in reply to a smash is a drive). Keys: **c** clear, **d** drop,
+what came before it (a drive in reply to a smash is a drive). Type keys: **c** clear, **d** drop,
 **s** smash, **n** net shot, **r** drive, **l** lift, **p** push, **b** block, **k** net kill,
-**u** unsure. The serve is filled in. **,** / **.** move between hits, **Backspace** clears a
-type. Saved to `train/labels/shots/<match>.json`; `--count` shows how many of each type.
-Commit that file.
+**u** unsure. Hand keys: **f** forehand, **h** backhand, **x** can't tell (the side of the body
+the racket meets the shuttle on). Hold a key to see its name big at the top of the video; let
+go to save it. The top left of the video shows the rally, hit, hitter, and the type and hand so
+far (yellow until both are in); the top right shows what the previous hit got. A hit moves on
+once it has both. The serve's type is filled in, so it only needs a hand. **,** / **.** move
+between hits, **Backspace** clears a hit's type and hand. Saved to
+`train/labels/shots/<match>.json`; `--count` shows how many of each type and hand. Commit that
+file.
 
 Bench clips work the same way (`bench/shot_label.py 001`) and save to
 `bench/labels/shots/<clip>.json`. Never train on these: they are the test.

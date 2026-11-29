@@ -98,6 +98,10 @@ class Landing(BaseModel):
     """
     Judged against the court lines for the match format.
     """
+    reached: bool | None = True
+    """
+    True: the shuttle reached the floor here (the rally's last shot). False: it was hit before landing; this is where its flight would have come down.
+    """
 
 
 class PlayerSample(BaseModel):
@@ -157,6 +161,24 @@ class ModelInfo(BaseModel):
     name: str
     weights: str | None = None
     license: str
+
+
+class ShotType(StrEnum):
+    """
+    Kind of shot, by what the shuttle does after the hit (not what came before it). unsure: a hit whose type couldn't be told.
+    """
+
+    serve = 'serve'
+    clear = 'clear'
+    drop = 'drop'
+    smash = 'smash'
+    net_shot = 'net_shot'
+    drive = 'drive'
+    lift = 'lift'
+    push = 'push'
+    block = 'block'
+    net_kill = 'net_kill'
+    unsure = 'unsure'
 
 
 class Court(BaseModel):
@@ -264,6 +286,10 @@ class Shot(BaseModel):
     """
     Player.id of the hitter.
     """
+    shot_type: ShotType | None = None
+    """
+    What the shuttle does after the hit. Missing until the shot type model has run.
+    """
     hit_frame: Annotated[int, Field(ge=0)]
     hit_s: Annotated[float, Field(ge=0.0)]
     end_frame: Annotated[int, Field(ge=0)]
@@ -271,10 +297,20 @@ class Shot(BaseModel):
     Frame of the next hit or the landing.
     """
     end_s: Annotated[float, Field(ge=0.0)]
-    trajectory: Trajectory3D
+    trajectory: Trajectory3D | None = None
+    """
+    The fitted 3D flight. Missing when no flight fits the shuttle dots (shuttle hidden, too few dots); the hit and its hitter still count.
+    """
     peak_height_m: float | None = None
     initial_speed_kmh: Annotated[float | None, Field(ge=0.0)] = None
     landing: Landing | None = None
+    """
+    Where the flight meets the floor: where it landed for a rally's last shot, else where it would have landed had nobody hit it (see Landing.reached). Missing without a trajectory.
+    """
+    net_height_m: float | None = None
+    """
+    Height of the flight where it crosses the net. Missing if it doesn't cross or there is no trajectory.
+    """
     confidence: Confidence | None = None
     user_corrected: bool | None = False
 

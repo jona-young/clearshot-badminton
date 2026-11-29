@@ -78,7 +78,9 @@ def code_hits(match: str) -> list[list]:
 
     src, out = TRAIN / "outputs" / match, TRAIN / "outputs" / "hit_prefill" / match
     doc = picker_doc(match)
-    match_doc = build_match(doc, CourtPlane.load(src / "court.json"), match_id=match)
+    match_doc = build_match(
+        doc, CourtPlane.load(src / "court.json"), match_id=match, finder="shot_finder"
+    )
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(src / "court.json", out / "court.json")
     (out / "match.json").write_text(json.dumps(match_doc, separators=(",", ":")))
@@ -155,9 +157,7 @@ def prefill(match: str, weights: list[str] | None = None) -> str:
         drafts = named(found, served, fps)
     else:
         found = code_hits(match)
-        drafts = sorted(
-            [f, p] for f, p in found if any(serve < f <= end for serve, end in rallies)
-        )
+        drafts = sorted([f, p] for f, p in found if any(serve < f <= end for serve, end in rallies))
     path.parent.mkdir(parents=True, exist_ok=True)
     doc = {
         "kind": "clearshot.train.hits_wip",

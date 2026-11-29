@@ -20,6 +20,11 @@ export type CourtSide = "near" | "far";
  */
 export type Team = "A" | "B";
 /**
+ * Kind of shot, by what the shuttle does after the hit (not what came before it). unsure: a hit whose type couldn't be told.
+ */
+export type ShotType =
+  "serve" | "clear" | "drop" | "smash" | "net_shot" | "drive" | "lift" | "push" | "block" | "net_kill" | "unsure";
+/**
  * Physics model used for the fit.
  */
 export type TrajectoryModel = "gravity_quadratic_drag";
@@ -138,6 +143,10 @@ export interface Shot {
    * Player.id of the hitter.
    */
   hitter_id: string;
+  /**
+   * What the shuttle does after the hit. Missing until the shot type model has run.
+   */
+  shot_type?: ShotType;
   hit_frame: number;
   hit_s: number;
   /**
@@ -145,10 +154,20 @@ export interface Shot {
    */
   end_frame: number;
   end_s: number;
-  trajectory: Trajectory3D;
+  /**
+   * The fitted 3D flight. Missing when no flight fits the shuttle dots (shuttle hidden, too few dots); the hit and its hitter still count.
+   */
+  trajectory?: Trajectory3D;
   peak_height_m?: number;
   initial_speed_kmh?: number;
+  /**
+   * Where the flight meets the floor: where it landed for a rally's last shot, else where it would have landed had nobody hit it (see Landing.reached). Missing without a trajectory.
+   */
   landing?: Landing;
+  /**
+   * Height of the flight where it crosses the net. Missing if it doesn't cross or there is no trajectory.
+   */
+  net_height_m?: number;
   confidence?: Confidence;
   user_corrected?: boolean;
 }
@@ -188,6 +207,10 @@ export interface Landing {
    * Judged against the court lines for the match format.
    */
   in_bounds: boolean;
+  /**
+   * True: the shuttle reached the floor here (the rally's last shot). False: it was hit before landing; this is where its flight would have come down.
+   */
+  reached?: boolean;
 }
 export interface PlayerTrack {
   player_id: string;

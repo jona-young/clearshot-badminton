@@ -323,8 +323,7 @@
         "hit_frame",
         "hit_s",
         "end_frame",
-        "end_s",
-        "trajectory"
+        "end_s"
       ],
       "properties": {
         "id": {
@@ -334,6 +333,14 @@
         "hitter_id": {
           "type": "string",
           "description": "Player.id of the hitter."
+        },
+        "shot_type": {
+          "description": "What the shuttle does after the hit. Missing until the shot type model has run.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/ShotType"
+            }
+          ]
         },
         "hit_frame": {
           "type": "integer",
@@ -353,7 +360,12 @@
           "minimum": 0
         },
         "trajectory": {
-          "$ref": "#/$defs/Trajectory3D"
+          "description": "The fitted 3D flight. Missing when no flight fits the shuttle dots (shuttle hidden, too few dots); the hit and its hitter still count.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Trajectory3D"
+            }
+          ]
         },
         "peak_height_m": {
           "type": "number"
@@ -363,7 +375,16 @@
           "minimum": 0
         },
         "landing": {
-          "$ref": "#/$defs/Landing"
+          "description": "Where the flight meets the floor: where it landed for a rally's last shot, else where it would have landed had nobody hit it (see Landing.reached). Missing without a trajectory.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/Landing"
+            }
+          ]
+        },
+        "net_height_m": {
+          "type": "number",
+          "description": "Height of the flight where it crosses the net. Missing if it doesn't cross or there is no trajectory."
         },
         "confidence": {
           "$ref": "#/$defs/Confidence"
@@ -458,6 +479,11 @@
         "in_bounds": {
           "type": "boolean",
           "description": "Judged against the court lines for the match format."
+        },
+        "reached": {
+          "type": "boolean",
+          "default": true,
+          "description": "True: the shuttle reached the floor here (the rally's last shot). False: it was hit before landing; this is where its flight would have come down."
         }
       }
     },
@@ -669,6 +695,23 @@
           "type": "string"
         }
       }
+    },
+    "ShotType": {
+      "type": "string",
+      "enum": [
+        "serve",
+        "clear",
+        "drop",
+        "smash",
+        "net_shot",
+        "drive",
+        "lift",
+        "push",
+        "block",
+        "net_kill",
+        "unsure"
+      ],
+      "description": "Kind of shot, by what the shuttle does after the hit (not what came before it). unsure: a hit whose type couldn't be told."
     }
   }
 }

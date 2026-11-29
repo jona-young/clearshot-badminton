@@ -5,19 +5,26 @@ import { useFrame } from "@react-three/fiber";
 import { type ComponentRef, type RefObject, useMemo, useRef } from "react";
 import type { Mesh } from "three";
 
-import { apex, courtToThree, pathUntil, peakHeight, rallyPositionAt } from "@/lib/replay";
-import type { Rally, Shot } from "@/types/match";
+import {
+  apex,
+  courtToThree,
+  type FlownRally,
+  type FlownShot,
+  pathUntil,
+  peakHeight,
+  rallyPositionAt,
+} from "@/lib/replay";
 
 import type { Clock } from "./clock";
 
 const SHOT_COLORS = ["#ffd166", "#4cc9f0"]; // alternate per hitter side
 
-function shotColor(shot: Shot): string {
+function shotColor(shot: FlownShot): string {
   return shot.trajectory.p0_m[1] < 0 ? SHOT_COLORS[0] : SHOT_COLORS[1];
 }
 
 /** Faint full path of every shot in the rally, for context. */
-export function RallyPaths({ rally }: { rally: Rally }) {
+export function RallyPaths({ rally }: { rally: FlownRally }) {
   return (
     <>
       {rally.shots.map((shot) => (
@@ -35,12 +42,12 @@ export function RallyPaths({ rally }: { rally: Rally }) {
 }
 
 /** The moving shuttle, a bright trail for the current shot, and a floor shadow. */
-export function ShuttleBall({ rally, clock }: { rally: Rally; clock: RefObject<Clock> }) {
+export function ShuttleBall({ rally, clock }: { rally: FlownRally; clock: RefObject<Clock> }) {
   const ball = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
   const trail = useRef<ComponentRef<typeof Line>>(null);
   const initial = useMemo(
-    () => rally.shots[0].trajectory.samples.slice(0, 2).map((s) => courtToThree(s.p)),
+    () => (rally.shots[0]?.trajectory.samples ?? []).slice(0, 2).map((s) => courtToThree(s.p)),
     [rally],
   );
 
@@ -74,7 +81,7 @@ export function ShuttleBall({ rally, clock }: { rally: Rally; clock: RefObject<C
 }
 
 /** Apex label and landing marker for the selected shot. */
-export function ShotMarkers({ shot, format }: { shot: Shot; format: "singles" | "doubles" }) {
+export function ShotMarkers({ shot, format }: { shot: FlownShot; format: "singles" | "doubles" }) {
   const top = courtToThree(apex(shot));
   const landing = shot.landing;
   return (

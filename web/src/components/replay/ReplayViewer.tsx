@@ -2,8 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { checkMatch, formatClock, peakHeight, shotIndexAt, speedKmh } from "@/lib/replay";
-import type { Match, Rally } from "@/types/match";
+import {
+  checkMatch,
+  type FlownRally,
+  formatClock,
+  peakHeight,
+  shotIndexAt,
+  speedKmh,
+  withFlights,
+} from "@/lib/replay";
+import type { Match } from "@/types/match";
 
 import type { Clock } from "./clock";
 import { ReplayCanvas, type ViewPreset } from "./ReplayCanvas";
@@ -66,7 +74,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 function Player({ match, onOpen }: { match: Match; onOpen: (f: File) => void }) {
   const [rallyIdx, setRallyIdx] = useState(0);
   const [preset, setPreset] = useState<ViewPreset>("broadcast");
-  const rally: Rally = match.rallies[rallyIdx];
+  // the replay draws only shots with a fitted flight
+  const rally = useMemo(() => withFlights(match.rallies[rallyIdx]), [match, rallyIdx]);
   const clockRef = useRef<Clock>({
     t: rally.start_s,
     playing: false,
@@ -184,30 +193,32 @@ function Player({ match, onOpen }: { match: Match; onOpen: (f: File) => void }) 
           </label>
         </header>
 
-        <section>
-          <h2 className="mb-1 text-xs uppercase tracking-wide text-zinc-500">Shot {ui.shot + 1} of {rally.shots.length}</h2>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-            <dt className="text-zinc-400">Hitter</dt>
-            <dd>
-              {shot.hitter_id}
-              {players.get(shot.hitter_id)?.team ? ` (team ${players.get(shot.hitter_id)?.team})` : ""}
-            </dd>
-            <dt className="text-zinc-400">Speed off racket</dt>
-            <dd className="font-mono">{speedKmh(shot).toFixed(0)} km/h</dd>
-            <dt className="text-zinc-400">Peak height</dt>
-            <dd className="font-mono">{peakHeight(shot).toFixed(2)} m</dd>
-            <dt className="text-zinc-400">Flight time</dt>
-            <dd className="font-mono">{(shot.end_s - shot.hit_s).toFixed(2)} s</dd>
-            {shot.landing && (
-              <>
-                <dt className="text-zinc-400">Landing</dt>
-                <dd className={shot.landing.in_bounds ? "text-green-400" : "text-red-400"}>
-                  {shot.landing.in_bounds ? "In" : "Out"} ({shot.landing.p_m.map((v) => v.toFixed(2)).join(", ")} m)
-                </dd>
-              </>
-            )}
-          </dl>
-        </section>
+        {shot && (
+          <section>
+            <h2 className="mb-1 text-xs uppercase tracking-wide text-zinc-500">Shot {ui.shot + 1} of {rally.shots.length}</h2>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+              <dt className="text-zinc-400">Hitter</dt>
+              <dd>
+                {shot.hitter_id}
+                {players.get(shot.hitter_id)?.team ? ` (team ${players.get(shot.hitter_id)?.team})` : ""}
+              </dd>
+              <dt className="text-zinc-400">Speed off racket</dt>
+              <dd className="font-mono">{speedKmh(shot).toFixed(0)} km/h</dd>
+              <dt className="text-zinc-400">Peak height</dt>
+              <dd className="font-mono">{peakHeight(shot).toFixed(2)} m</dd>
+              <dt className="text-zinc-400">Flight time</dt>
+              <dd className="font-mono">{(shot.end_s - shot.hit_s).toFixed(2)} s</dd>
+              {shot.landing && (
+                <>
+                  <dt className="text-zinc-400">Landing</dt>
+                  <dd className={shot.landing.in_bounds ? "text-green-400" : "text-red-400"}>
+                    {shot.landing.in_bounds ? "In" : "Out"} ({shot.landing.p_m.map((v) => v.toFixed(2)).join(", ")} m)
+                  </dd>
+                </>
+              )}
+            </dl>
+          </section>
+        )}
 
         <section>
           <h2 className="mb-1 text-xs uppercase tracking-wide text-zinc-500">Shots</h2>
@@ -266,7 +277,7 @@ function Transport({
   onShot,
 }: {
   ui: { t: number; playing: boolean; rate: number };
-  rally: Rally;
+  rally: FlownRally;
   onToggle: () => void;
   onSeek: (t: number) => void;
   onRate: (r: number) => void;

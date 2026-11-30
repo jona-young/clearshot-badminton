@@ -96,6 +96,7 @@ floats up is still a drive, a block that goes into the net is still a block.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
   around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
   decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
+  A flat, fast lift that goes to the back = lift.
 - Push or lift (soft, from the front): swinging up to send it high and deep = lift; a flat,
   guided push, slower than a drive = push. If the swing doesn't tell: the receiver can get under
   it and smash = lift; it has already dropped too low = push.

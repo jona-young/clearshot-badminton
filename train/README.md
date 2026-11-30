@@ -74,13 +74,26 @@ Bench clips work the same way (`bench/shot_label.py 001`) and save to
 
 **Borderline cases.** Where the hitter stands = the front, middle or back third of their own half.
 
-- High and deep: from the back = clear; from the middle or front = lift.
-- Soft, falls near the net: from the back = drop; from the middle = block; from the front = net shot.
-- Fast and downwards: from the front = net kill; from the middle or back = smash.
-- Flat, crosses the net low: soft from the front = push; otherwise = drive.
-- High or flat: if the shuttle rises well above a standing player's reach, it is high (clear or
-  lift), not flat (drive or push).
-- Can't decide in about 3 s, shuttle hidden, or a mishit = **u**. Don't guess.
+- High: racket meets the shuttle above the head after a full overhead swing = clear; at head
+  height or below = lift. Where the player stands doesn't matter for these two.
+- Soft, falls near the net: racket above the head after a full overhead swing = drop, from
+  anywhere. A short push of the racket with little or no swing, at head height or below = block,
+  from the back or middle. Underhand from the front = net shot.
+- Fast and downwards: from the front (within about 2.2 m of the net) = net kill; from the middle or
+  back = smash. A fast drop that lands within about a step past the service line is still a drop;
+  well into mid-court = smash.
+- Flat: fast and roughly level = drive, from anywhere; soft from the front to mid-court = push.
+- Lift or drive: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
+  If the flight looks the same, look at the swing: met low and swinging up = lift; met out to the
+  side around chest height and swinging forwards = drive. Label what the video shows, not what
+  you know from context.
+- Push or lift (soft, from the front): the receiver can get under it and smash = lift; it has
+  already dropped too low = push.
+- Judge reach against a player of normal height, not the actual (maybe very tall) opponent.
+- Label what the shuttle does, not what the player meant. A mishit that still flies like a lift
+  is a lift; a block that goes into the net is a block.
+- Can't decide in about 3 s, shuttle hidden, or a mishit that goes where no shot would = **u**.
+  Don't guess.
 - A flick serve is still a serve.
 
 ## Clicking the server (for telling players apart)

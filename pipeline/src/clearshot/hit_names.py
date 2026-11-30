@@ -5,7 +5,9 @@ taken from labels:
   1. hits       a panel of hit detectors (scores averaged) finds each hit and its side of the
                 net; hits where the live/dead detector says play is dead are dropped
   2. rallies    each stretch the live/dead detector calls live, holding at least one hit, is a
-                rally; its first hit is the serve, and that hit's side is the serving side
+                rally; its first hit is the serve, and that hit's side is the serving side.
+                A rally then carries on through hits the live/dead detector dropped while each
+                comes within RALLY_PAUSE_S of the hit before (its score can dip mid-rally)
   3. players    the follower (clearshot.follow) numbers the players; pictures of each are cut
                 from the video; the look model learns the match and links the rallies; the
                 serve rules name partners (clearshot.serve_rules); then each rally is cut
@@ -43,6 +45,11 @@ from clearshot.weights import weights_dir
 HIT_DETECTORS = [f"hit_detect_nomoments_s{s}.pt" for s in range(5)]
 HIT_CUTOFF = 0.4  # the panel's averaged hit score must reach this
 MIN_GAP_S = 0.25  # hits are never closer than ~0.28 s
+# A rally carries on while the next hit comes within this long. Labelled BR01-13 (3,383 gaps
+# between hits): longest 2.03 s, 99% under 1.7 s. On BR09-13 the live/dead detector's dips
+# split rallies (the next hit then counted as a serve); carrying on: names right 1,079 -> 1,112
+# of 1,366, fake serves 115 -> 49, fake hits 136 -> 187 (mostly knocks right after a rally).
+RALLY_PAUSE_S = 2.2
 WHO_MODEL = "hit_who.pt"
 LOOK_MODEL = "look_far.pt"  # learns the match, links rallies (bench/look_model.py --far)
 STRETCH_LOOK_MODEL = "look_hit_nr.pt"  # follows partners across crossings; fills in jumpers
@@ -83,8 +90,8 @@ class Rally:
 # ---- 1. hits -------------------------------------------------------------------------------
 
 
-def find_hits(doc: dict, live: np.ndarray | None, device: str) -> list[tuple[int, bool]]:
-    """(frame, hitter on the near side) of every hit the panel finds in live play."""
+def panel_hits(doc: dict, device: str) -> list[tuple[int, bool]]:
+    """(frame, hitter on the near side) of every hit the panel finds, live or dead."""
     from clearshot.hit_detect.model import HitNet
 
     x, steps = features(doc)
@@ -94,6 +101,13 @@ def find_hits(doc: dict, live: np.ndarray | None, device: str) -> list[tuple[int
     for f in peaks(p_hit, steps, HIT_CUTOFF, max(1, round(MIN_GAP_S * STEP_HZ))):
         k = int(np.argmin(np.abs(steps - f)))
         hits.append((f, bool(p_near[k] >= 0.5)))
+    return hits
+
+
+def in_live_play(
+    doc: dict, live: np.ndarray | None, hits: list[tuple[int, bool]]
+) -> list[tuple[int, bool]]:
+    """The hits where the live/dead detector says play is live (all of them without it)."""
     if live is None:
         return hits
     fps = doc["video"]["fps"]
@@ -118,6 +132,36 @@ def live_stretches(doc: dict, live: np.ndarray) -> list[tuple[int, int]]:
     return [
         (int(frames[s]), int(frames[e - 1])) for s, e in zip(edges[::2], edges[1::2], strict=True)
     ]
+
+
+def find_hits(doc: dict, live: np.ndarray | None, device: str) -> list[tuple[int, bool]]:
+    """(frame, hitter on the near side) of every hit the panel finds in live play."""
+    return in_live_play(doc, live, panel_hits(doc, device))
+
+
+def carry_on(rallies: list[Rally], hits: list[tuple[int, bool]], fps: float) -> list[Rally]:
+    """Rallies carried on through every hit in `hits` (the panel's, live or dead) that comes
+    within RALLY_PAUSE_S of the hit before, from each rally's first hit on. Rallies that end up
+    joined by such hits become one; its serve stays the first rally's. A longer pause inside a
+    rally splits it there. Hits before a rally's first hit are not added (a serve the detector
+    missed stays missed)."""
+    ends = {h.frame: r.end_frame for r in rallies for h in r.hits}
+    gap = RALLY_PAUSE_S * fps
+    runs: list[list[tuple[int, bool]]] = []
+    side = dict(hits) | {h.frame: h.near for r in rallies for h in r.hits}  # one entry a frame
+    for f, near in sorted(side.items()):
+        if runs and f - runs[-1][-1][0] <= gap:
+            runs[-1].append((f, near))
+        elif f in ends:
+            runs.append([(f, near)])
+        # else: dead time, no rally to carry on
+    out: list[Rally] = []
+    for run in runs:
+        end = max([run[-1][0]] + [ends[f] for f, _ in run if f in ends])
+        r = Rally(run[0][0], end, run[0][1])
+        r.hits = [Hit(f, near, len(out)) for f, near in run]
+        out.append(r)
+    return out
 
 
 def rallies_from_live(doc: dict, live: np.ndarray, hits: list[tuple[int, bool]]) -> list[Rally]:
@@ -303,11 +347,12 @@ def hit_names(
 
     # 1-2. hits and rallies
     live = live_per_frame(doc)
-    hits = find_hits(doc, live, device)
+    every = panel_hits(doc, device)
+    hits = in_live_play(doc, live, every)
     if rallies is None:
         if live is None:
             raise SystemExit("rallies need the live/dead detector (weights/live_dead.pt)")
-        out = rallies_from_live(doc, live, hits)
+        out = carry_on(rallies_from_live(doc, live, hits), every, fps)
     else:
         lead = round(0.5 * fps)
         ends = np.array([e for _, e in rallies])

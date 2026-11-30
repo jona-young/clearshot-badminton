@@ -87,18 +87,18 @@ floats up is still a drive, a block that goes into the net is still a block.
 - Fast and downwards: from the front (within about 2.2 m of the net) = net kill; from the middle or
   back = smash. Fast drop or smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
-- Flat: fast and roughly level = drive, from anywhere; soft from the front to mid-court = push.
+- Flat: fast and roughly level = drive, from anywhere; slower, from the front = push.
 - Push or drive (rule tightened 2026-11-30): a short forward push with little or no backswing,
-  from the front, flat and soft into the other side's mid-court = push. A real swing (racket
-  back, then a fast forward snap), flat and fast = drive, from anywhere, the front too. In
-  between (short swing, medium pace): where the hitter stands decides: front = push, middle or
-  back = drive.
+  from the front, flat and clearly slower than a drive = push; it can go to mid-court or the
+  back. A real swing (racket back, then a fast forward snap), flat and fast = drive, from
+  anywhere, the front too. In between (short swing, medium pace): where the hitter stands
+  decides: front = push, middle or back = drive.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
   around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
   decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
 - Push or lift (soft, from the front): swinging up to send it high and deep = lift; a flat,
-  guided push towards mid-court = push. If the swing doesn't tell: the receiver can get under it
-  and smash = lift; it has already dropped too low = push.
+  guided push, slower than a drive = push. If the swing doesn't tell: the receiver can get under
+  it and smash = lift; it has already dropped too low = push.
 - Judge reach against a player of normal height, not the actual (maybe very tall) opponent.
 - Only what the video shows counts: the swing, the body, where they stand, the flight. Not what
   you know about this player from other rallies.

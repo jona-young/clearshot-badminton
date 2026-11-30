@@ -23,7 +23,7 @@ the rest any other type except serve and unsure. Only the type is asked for. Sav
 train/labels/shots/<match>.recheck.json; --compare prints how often the two passes agree and
 which pairs changed.
 
-Shot types (what the shuttle does after the hit, not what came before it)
+Shot types (the shot the player is trying to hit, not what came before it)
   c  clear      high and deep, to the back of the court
   d  drop       soft, from the back, falls near the net
   s  smash      fast and steep, downwards

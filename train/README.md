@@ -57,7 +57,7 @@ hit labelled (above); about 4 s per hit, ~20-25 min per match.
     uv run --project pipeline python bench/shot_label.py BR01
 
 It loops each hit slowed down, from just before the racket meets the shuttle until the next
-hit, with a red border on the hit itself. The type is what the shuttle does after the hit, not
+hit, with a red border on the hit itself. The type is the shot the player is trying to hit, not
 what came before it (a drive in reply to a smash is a drive). Type keys: **c** clear, **d** drop,
 **s** smash, **n** net shot, **r** drive, **l** lift, **p** push, **b** block, **k** net kill,
 **u** unsure. Hand keys: **f** forehand, **h** backhand, **x** can't tell (the side of the body
@@ -72,6 +72,11 @@ file.
 Bench clips work the same way (`bench/shot_label.py 001`) and save to
 `bench/labels/shots/<clip>.json`. Never train on these: they are the test.
 
+**Label the shot the player is trying to hit** (rule changed 2026-11-30; BR01 and BR02 were
+mostly labelled this way already). Read it from the swing, the body and where they stand; where
+those don't settle it, the flight decides. A mishit is the shot it was meant to be: a drive that
+floats up is still a drive, a block that goes into the net is still a block.
+
 **Borderline cases.** Where the hitter stands = the front, middle or back third of their own half.
 
 - High: racket meets the shuttle above the head after a full overhead swing = clear; at head
@@ -80,19 +85,19 @@ Bench clips work the same way (`bench/shot_label.py 001`) and save to
   anywhere. A short push of the racket with little or no swing, at head height or below = block,
   from the back or middle. Underhand from the front = net shot.
 - Fast and downwards: from the front (within about 2.2 m of the net) = net kill; from the middle or
-  back = smash. A fast drop that lands within about a step past the service line is still a drop;
-  well into mid-court = smash.
+  back = smash. Fast drop or smash: by the swing; if the swing doesn't tell, one that lands
+  within about a step past the service line is a drop, well into mid-court a smash.
 - Flat: fast and roughly level = drive, from anywhere; soft from the front to mid-court = push.
-- Lift or drive: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
-  If the flight looks the same, look at the swing: met low and swinging up = lift; met out to the
-  side around chest height and swinging forwards = drive. Label what the video shows, not what
-  you know from context.
-- Push or lift (soft, from the front): the receiver can get under it and smash = lift; it has
-  already dropped too low = push.
+- Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
+  around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
+  decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
+- Push or lift (soft, from the front): swinging up to send it high and deep = lift; a flat,
+  guided push towards mid-court = push. If the swing doesn't tell: the receiver can get under it
+  and smash = lift; it has already dropped too low = push.
 - Judge reach against a player of normal height, not the actual (maybe very tall) opponent.
-- Label what the shuttle does, not what the player meant. A mishit that still flies like a lift
-  is a lift; a block that goes into the net is a block.
-- Can't decide in about 3 s, shuttle hidden, or a mishit that goes where no shot would = **u**.
+- Only what the video shows counts: the swing, the body, where they stand, the flight. Not what
+  you know about this player from other rallies.
+- Can't decide in about 3 s, shuttle hidden, or a mishit where you can't tell what was meant = **u**.
   Don't guess.
 - A flick serve is still a serve.
 

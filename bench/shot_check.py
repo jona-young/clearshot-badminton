@@ -14,6 +14,7 @@ detector's per-step numbers (30 steps a second):
   receiver the feet of the next hitter (same way) at the next hit (where the shuttle went)
   time     seconds to the next hit (or rally end), and whether it is the rally's last hit
   flights  with --flights: the hit's 3D flight in metres (speed, angle, heights; shot_flights.py)
+  swing    with --swing: the hitter's racket arm at the hit (heights, speed; shot_swing.py)
 Model: 2-layer network, 5 seeds averaged. First within each match (5 folds of whole rallies, so
 the camera is the same), then across matches (train on all the other matches, test on one). The
 dot and body numbers are positions in the picture, so across different camera views the model
@@ -77,12 +78,17 @@ def _window(x: np.ndarray, k: int, before: int, after: int) -> np.ndarray:
     return x[idx]
 
 
-def hits_of(match: str, flights: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def hits_of(
+    match: str, flights: bool = False, swing: bool = False
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(hits x numbers, type index per hit, rally number per hit) for the labelled, typed hits.
-    flights: also the hit's 3D flight numbers in metres (bench/shot_flights.py)."""
-    fl = None
+    flights: also the hit's 3D flight numbers in metres (bench/shot_flights.py).
+    swing: also the hitter's racket arm numbers (bench/shot_swing.py)."""
+    fl = sw = None
     if flights:
         fl = json.loads((BENCH / "outputs" / "shot_flights" / f"{match}.json").read_text())
+    if swing:
+        sw = json.loads((BENCH / "outputs" / "shot_swing" / f"{match}.json").read_text())
     labels = json.loads((TRAIN / "labels" / f"{match}.json").read_text())
     shots = json.loads((TRAIN / "labels" / "shots" / f"{match}.json").read_text())
     types = {int(f): t for f, t in shots["types"]}
@@ -140,6 +146,8 @@ def hits_of(match: str, flights: bool = False) -> tuple[np.ndarray, np.ndarray, 
             row = [dot.ravel(), hitter.ravel(), place, recv, time]
             if fl is not None:
                 row.append(np.array(fl["hits"][str(f)], np.float32))
+            if sw is not None:
+                row.append(np.array(sw["hits"][str(f)], np.float32))
             rows.append(np.concatenate(row))
             ys.append(TYPES.index(t))
             fs.append(ri)
@@ -195,10 +203,13 @@ def main() -> None:
     ap.add_argument(
         "--flights", action="store_true", help="add 3D flight numbers (bench/shot_flights.py)"
     )
+    ap.add_argument(
+        "--swing", action="store_true", help="add racket arm numbers (bench/shot_swing.py)"
+    )
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"device: {device}")
-    data = {m: hits_of(m, args.flights) for m in args.matches}
+    data = {m: hits_of(m, args.flights, args.swing) for m in args.matches}
     for m, (x, y, _) in data.items():
         print(f"{m}: {len(y)} typed hits (serves and unsure left out), {x.shape[1]} numbers each")
 

@@ -13,6 +13,15 @@ without a type.
     uv run --project pipeline python bench/shot_label.py BR01
     uv run --project pipeline python bench/shot_label.py 001     # a bench clip
     uv run --project pipeline python bench/shot_label.py BR01 --count   # how many of each type
+    uv run --project pipeline python bench/shot_label.py BR01 --recheck 50   # label 50 again
+    uv run --project pipeline python bench/shot_label.py BR01 --compare      # old vs new
+
+Recheck: label some already-labelled hits again without seeing the old types, to measure how
+often the same person gives the same type twice. 4 in 5 picked hits were labelled block, push,
+drive or lift (the types that are hard to tell apart; evenly where there are enough of each),
+the rest any other type except serve and unsure. Only the type is asked for. Saved in
+train/labels/shots/<match>.recheck.json; --compare prints how often the two passes agree and
+which pairs changed.
 
 Shot types (what the shuttle does after the hit, not what came before it)
   c  clear      high and deep, to the back of the court
@@ -89,6 +98,7 @@ TYPES = {
 }
 HANDS = {"f": "forehand", "h": "backhand", "x": "unsure"}
 SERVE = "serve"
+HARD = {"block", "push", "drive", "lift"}  # the types a recheck mostly picks
 RELEASE_MS = 80  # a key-up followed by a key-down within this time is the key repeating, not let go
 BEFORE_S = 0.3  # the loop starts this long before the hit
 AFTER_NEXT_S = 0.15  # and ends this long after the next hit (or the rally end)
@@ -103,9 +113,10 @@ FONT_SMALL = ("Helvetica", 15)
 class ShotWork:
     """Every labelled hit of a match, with the shot types given so far."""
 
-    def __init__(self, match: str) -> None:
+    def __init__(self, match: str, recheck: int | None = None) -> None:
         self.match = match
         hits_path, _, self.path = where(match)
+        self.recheck = recheck is not None
         labels = json.loads(hits_path.read_text())
         # Bench clips always have every hit; training matches say so in "parts".
         if hits_path.parent.parent == TRAIN and "hits" not in labels.get("parts", []):
@@ -119,6 +130,9 @@ class ShotWork:
         self.n_rallies = len(labels["rallies"])
         self.types: dict[int, str] = {}
         self.hands: dict[int, str] = {}
+        if self.recheck:
+            self.start_recheck(recheck)
+            return
         if self.path.exists():
             saved = json.loads(self.path.read_text())
             self.types = {int(f): t for f, t in saved["types"]}
@@ -128,7 +142,39 @@ class ShotWork:
                 self.types[f] = SERVE
         self.dirty = False
 
+    def start_recheck(self, n: int) -> None:
+        """Keep only the hits picked for a recheck (picked once, then read back), types empty."""
+        first = self.path
+        self.path = first.with_name(f"{self.match}.recheck.json")
+        if self.path.exists():
+            saved = json.loads(self.path.read_text())
+            picked = set(saved["frames"])
+            self.types = {int(f): t for f, t in saved["types"]}
+        else:
+            if not first.exists():
+                raise SystemExit(f"{self.match}: no shot types to recheck yet ({first})")
+            old = {int(f): t for f, t in json.loads(first.read_text())["types"]}
+            rng = np.random.default_rng(0)
+
+            def pick(fs: list[int], k: int) -> set[int]:
+                return set(rng.choice(sorted(fs), min(k, len(fs)), replace=False).tolist())
+
+            # The hard types as evenly as there are hits of them, so lifts don't fill the 4 in 5.
+            n_hard, picked = round(n * 0.8), set()
+            for t in sorted(HARD):
+                picked |= pick([f for f, x in old.items() if x == t], n_hard // len(HARD))
+            picked |= pick(
+                [f for f, x in old.items() if x in HARD and f not in picked], n_hard - len(picked)
+            )
+            other = [f for f, x in old.items() if x not in HARD | {SERVE, "unsure"}]
+            picked |= pick(other, n - len(picked))
+        self.picked = sorted(int(f) for f in picked)
+        self.hits = [h for h in self.hits if h[0] in picked]
+        self.save()
+
     def done(self, f: int) -> bool:
+        if self.recheck:
+            return f in self.types
         return f in self.types and f in self.hands
 
     def first_todo(self, after: int = -1) -> int | None:
@@ -138,13 +184,22 @@ class ShotWork:
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        doc = {
-            "kind": "clearshot.train.shot_types",
-            "version": 2,
-            "clip": self.match,
-            "types": sorted([f, t] for f, t in self.types.items()),
-            "hands": sorted([f, h] for f, h in self.hands.items()),
-        }
+        if self.recheck:
+            doc = {
+                "kind": "clearshot.train.shot_types_recheck",
+                "version": 1,
+                "clip": self.match,
+                "frames": self.picked,
+                "types": sorted([f, t] for f, t in self.types.items()),
+            }
+        else:
+            doc = {
+                "kind": "clearshot.train.shot_types",
+                "version": 2,
+                "clip": self.match,
+                "types": sorted([f, t] for f, t in self.types.items()),
+                "hands": sorted([f, h] for f, h in self.hands.items()),
+            }
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
         tmp.replace(self.path)
@@ -152,9 +207,9 @@ class ShotWork:
 
 
 class App:
-    def __init__(self, match: str) -> None:
+    def __init__(self, match: str, recheck: int | None = None) -> None:
         self.frames = Frames(where(match)[1])
-        self.work = ShotWork(match)
+        self.work = ShotWork(match, recheck)
         fps = self.frames.fps
         self.before, self.after_next, self.max_len = (
             round(BEFORE_S * fps),
@@ -165,7 +220,8 @@ class App:
         self.h, self.w = first.shape[:2]
 
         self.root = tk.Tk()
-        self.root.title(f"Clearshot shot type labeller: {match}")
+        title = f"Clearshot shot type labeller: {match}"
+        self.root.title(title + (" (recheck: type only)" if recheck is not None else ""))
         sw, sh = self.root.winfo_screenwidth() - 40, self.root.winfo_screenheight() - 240
         self.s = min(sw / self.w, sh / self.h, 1.0)
         self.dw, self.dh = int(self.w * self.s), int(self.h * self.s)
@@ -304,6 +360,10 @@ class App:
         self.saved_edit()
 
     def set_hand(self, hand: str) -> None:
+        if self.work.recheck:
+            self.msg = "recheck: only the type is asked for"
+            self.render()
+            return
         self.work.hands[self.work.hits[self.k][0]] = hand
         self.saved_edit()
 
@@ -366,6 +426,8 @@ class App:
         t = self.work.types.get(f)
         hand = self.work.hands.get(f)
         t = t.replace("_", " ").upper() if t else "TYPE ?"
+        if self.work.recheck:
+            return t
         hand = {"forehand": "FOREHAND", "backhand": "BACKHAND", "unsure": "HAND UNSURE"}.get(
             hand, "HAND ?"
         )
@@ -439,17 +501,48 @@ def count(match: str) -> None:
             print(f"  {t:12s} {n:4d}  {n / len(w.hits):5.1%}")
 
 
+def compare(match: str) -> None:
+    """How often the recheck gives the same type as the first labels, and which pairs changed."""
+    _, _, path = where(match)
+    old = {int(f): t for f, t in json.loads(path.read_text())["types"]}
+    new_path = path.with_name(f"{match}.recheck.json")
+    if not new_path.exists():
+        raise SystemExit(f"{match}: no recheck yet (--recheck 50)")
+    new = {int(f): t for f, t in json.loads(new_path.read_text())["types"]}
+    both = sorted(f for f in new if f in old)
+    if not both:
+        raise SystemExit(f"{match}: the recheck has no types yet")
+    same = sum(old[f] == new[f] for f in both)
+    print(f"{match}: {same}/{len(both)} hits got the same type twice ({same / len(both):.0%})")
+    print("\n  per first type     same")
+    for t in sorted({old[f] for f in both}):
+        fs = [f for f in both if old[f] == t]
+        k = sum(new[f] == t for f in fs)
+        print(f"  {t:12s} {k:4d}/{len(fs):<4d}")
+    changed = Counter((old[f], new[f]) for f in both if old[f] != new[f])
+    if changed:
+        print("\n  changed (first -> recheck)")
+        for (a, b), n in changed.most_common():
+            print(f"  {a:>10s} -> {b:10s} {n:3d}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("match", help="training match (e.g. BR01) or bench clip (e.g. 001)")
     parser.add_argument("--count", action="store_true", help="how many hits of each type")
+    parser.add_argument(
+        "--recheck", type=int, metavar="N", help="label N already-labelled hits again, blind"
+    )
+    parser.add_argument("--compare", action="store_true", help="first labels vs the recheck")
     args = parser.parse_args()
     if args.count:
         count(args.match)
+    elif args.compare:
+        compare(args.match)
     else:
-        App(args.match).root.mainloop()
+        App(args.match, args.recheck).root.mainloop()
 
 
 if __name__ == "__main__":

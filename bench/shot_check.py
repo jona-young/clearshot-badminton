@@ -14,11 +14,12 @@ detector's per-step numbers (30 steps a second):
   receiver the feet of the next hitter (same way) at the next hit (where the shuttle went)
   time     seconds to the next hit (or rally end), and whether it is the rally's last hit
 Model: 2-layer network, 5 seeds averaged. First within each match (5 folds of whole rallies, so
-the camera is the same), then across matches (BR01 -> BR02, BR02 -> BR01). The dot and body
-numbers are positions in the picture, so across two different camera views the model has far
-too few hits to carry over; the within-match numbers are the ones that say how clear the labels are.
+the camera is the same), then across matches (train on all the other matches, test on one). The
+dot and body numbers are positions in the picture, so across different camera views the model
+carries over badly; give matches filmed from the same place (BR01, BR06, BR12: same gym, corner
+camera) to see whether more matches help.
 
-    uv run --project pipeline --extra cuda python bench/shot_check.py BR01 BR02
+    uv run --project pipeline --extra cuda python bench/shot_check.py BR01 BR06 BR12
 """
 
 from __future__ import annotations
@@ -182,12 +183,11 @@ def report(name: str, y: np.ndarray, p: np.ndarray) -> Counter:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("a")
-    ap.add_argument("b")
+    ap.add_argument("matches", nargs="+", help="two or more labelled matches")
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"device: {device}")
-    data = {m: hits_of(m) for m in (args.a, args.b)}
+    data = {m: hits_of(m) for m in args.matches}
     for m, (x, y, _) in data.items():
         print(f"{m}: {len(y)} typed hits (serves and unsure left out), {x.shape[1]} numbers each")
 
@@ -204,21 +204,23 @@ def main() -> None:
         base = Counter(y).most_common(1)[0][0]
         print(f"  (always guessing the most common type, {TYPES[base]}: {(y == base).mean():.0%})")
 
-    print("\nPairs mixed up most within a match, both matches together (either way round):")
+    print("\nPairs mixed up most within a match, all matches together (either way round):")
     for (a, b), n in pairs.most_common(8):
         print(f"  {a} / {b}: {n}")
 
-    print("\n--- across matches (different gyms and cameras, so expect worse) ---")
+    print("\n--- across matches (train on all the others, test on one) ---")
     pairs = Counter()
-    for tr, te in [(args.a, args.b), (args.b, args.a)]:
-        xa, ya, _ = data[tr]
+    for te in args.matches:
+        tr = [m for m in args.matches if m != te]
+        xa = np.concatenate([data[m][0] for m in tr])
+        ya = np.concatenate([data[m][1] for m in tr])
         xb, yb, _ = data[te]
         prob = np.mean([train_predict(xa, ya, xb, s, device) for s in range(SEEDS)], 0)
-        pairs += report(f"train {tr} -> test {te}", yb, prob.argmax(1))
+        pairs += report(f"train {'+'.join(tr)} -> test {te}", yb, prob.argmax(1))
         base = Counter(ya).most_common(1)[0][0]
         print(f"  (always guessing the most common type, {TYPES[base]}: {(yb == base).mean():.0%})")
 
-    print("\nPairs mixed up most, both directions together (either way round):")
+    print("\nPairs mixed up most across matches, all tests together (either way round):")
     for (a, b), n in pairs.most_common(8):
         print(f"  {a} / {b}: {n}")
 

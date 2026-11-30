@@ -15,6 +15,8 @@ without a type.
     uv run --project pipeline python bench/shot_label.py BR01 --count   # how many of each type
     uv run --project pipeline python bench/shot_label.py BR01 --recheck 50   # label 50 again
     uv run --project pipeline python bench/shot_label.py BR01 --compare      # old vs new
+    uv run --project pipeline python bench/shot_label.py BR01 --relabel drive,push   # all of them
+    uv run --project pipeline python bench/shot_label.py BR01 --relabel drive,push --apply
 
 Recheck: label some already-labelled hits again without seeing the old types, to measure how
 often the same person gives the same type twice. 4 in 5 picked hits were labelled block, push,
@@ -22,6 +24,10 @@ drive or lift (the types that are hard to tell apart; evenly where there are eno
 the rest any other type except serve and unsure. Only the type is asked for. Saved in
 train/labels/shots/<match>.recheck.json; --compare prints how often the two passes agree and
 which pairs changed.
+
+Relabel: every hit of the given types again, blind (after a rule change). Saved in
+train/labels/shots/<match>.relabel-<types>.json; --compare shows what changed, --apply writes
+the new types into <match>.json (any type may come out, e.g. a push that is now a block).
 
 Shot types (the shot the player is trying to hit, not what came before it)
   c  clear      high and deep, to the back of the court
@@ -113,10 +119,13 @@ FONT_SMALL = ("Helvetica", 15)
 class ShotWork:
     """Every labelled hit of a match, with the shot types given so far."""
 
-    def __init__(self, match: str, recheck: int | None = None) -> None:
+    def __init__(
+        self, match: str, recheck: int | None = None, relabel: list[str] | None = None
+    ) -> None:
         self.match = match
         hits_path, _, self.path = where(match)
-        self.recheck = recheck is not None
+        self.recheck = recheck is not None or relabel is not None
+        self.relabel = relabel
         labels = json.loads(hits_path.read_text())
         # Bench clips always have every hit; training matches say so in "parts".
         if hits_path.parent.parent == TRAIN and "hits" not in labels.get("parts", []):
@@ -142,10 +151,10 @@ class ShotWork:
                 self.types[f] = SERVE
         self.dirty = False
 
-    def start_recheck(self, n: int) -> None:
+    def start_recheck(self, n: int | None) -> None:
         """Keep only the hits picked for a recheck (picked once, then read back), types empty."""
         first = self.path
-        self.path = first.with_name(f"{self.match}.recheck.json")
+        self.path = recheck_path(first, self.match, self.relabel)
         if self.path.exists():
             saved = json.loads(self.path.read_text())
             picked = set(saved["frames"])
@@ -154,20 +163,25 @@ class ShotWork:
             if not first.exists():
                 raise SystemExit(f"{self.match}: no shot types to recheck yet ({first})")
             old = {int(f): t for f, t in json.loads(first.read_text())["types"]}
+            if self.relabel is not None:
+                picked = {f for f, t in old.items() if t in self.relabel}
+                n = None
             rng = np.random.default_rng(0)
 
             def pick(fs: list[int], k: int) -> set[int]:
                 return set(rng.choice(sorted(fs), min(k, len(fs)), replace=False).tolist())
 
             # The hard types as evenly as there are hits of them, so lifts don't fill the 4 in 5.
-            n_hard, picked = round(n * 0.8), set()
-            for t in sorted(HARD):
+            n_hard = 0 if n is None else round(n * 0.8)
+            if n is not None:
+                picked = set()
+            for t in sorted(HARD) if n is not None else []:
                 picked |= pick([f for f, x in old.items() if x == t], n_hard // len(HARD))
-            picked |= pick(
-                [f for f, x in old.items() if x in HARD and f not in picked], n_hard - len(picked)
-            )
-            other = [f for f, x in old.items() if x not in HARD | {SERVE, "unsure"}]
-            picked |= pick(other, n - len(picked))
+            if n is not None:
+                hard_left = [f for f, x in old.items() if x in HARD and f not in picked]
+                picked |= pick(hard_left, n_hard - len(picked))
+                other = [f for f, x in old.items() if x not in HARD | {SERVE, "unsure"}]
+                picked |= pick(other, n - len(picked))
         self.picked = sorted(int(f) for f in picked)
         self.hits = [h for h in self.hits if h[0] in picked]
         self.save()
@@ -207,9 +221,11 @@ class ShotWork:
 
 
 class App:
-    def __init__(self, match: str, recheck: int | None = None) -> None:
+    def __init__(
+        self, match: str, recheck: int | None = None, relabel: list[str] | None = None
+    ) -> None:
         self.frames = Frames(where(match)[1])
-        self.work = ShotWork(match, recheck)
+        self.work = ShotWork(match, recheck, relabel)
         fps = self.frames.fps
         self.before, self.after_next, self.max_len = (
             round(BEFORE_S * fps),
@@ -221,7 +237,8 @@ class App:
 
         self.root = tk.Tk()
         title = f"Clearshot shot type labeller: {match}"
-        self.root.title(title + (" (recheck: type only)" if recheck is not None else ""))
+        blind = recheck is not None or relabel is not None
+        self.root.title(title + (" (recheck: type only)" if blind else ""))
         sw, sh = self.root.winfo_screenwidth() - 40, self.root.winfo_screenheight() - 240
         self.s = min(sw / self.w, sh / self.h, 1.0)
         self.dw, self.dh = int(self.w * self.s), int(self.h * self.s)
@@ -501,13 +518,36 @@ def count(match: str) -> None:
             print(f"  {t:12s} {n:4d}  {n / len(w.hits):5.1%}")
 
 
-def compare(match: str) -> None:
+def recheck_path(first: Path, match: str, relabel: list[str] | None) -> Path:
+    if relabel is None:
+        return first.with_name(f"{match}.recheck.json")
+    return first.with_name(f"{match}.relabel-{'-'.join(sorted(relabel))}.json")
+
+
+def apply(match: str, relabel: list[str]) -> None:
+    """Write a finished relabel's types into the match's shot types file."""
+    _, _, path = where(match)
+    doc = json.loads(path.read_text())
+    new_doc = json.loads(recheck_path(path, match, relabel).read_text())
+    new = {int(f): t for f, t in new_doc["types"]}
+    missing = set(new_doc["frames"]) - set(new)
+    if missing:
+        raise SystemExit(f"{match}: {len(missing)} hits still have no new type; finish them first")
+    types = {int(f): t for f, t in doc["types"]}
+    changed = sum(types[f] != t for f, t in new.items())
+    types.update(new)
+    doc["types"] = sorted([f, t] for f, t in types.items())
+    path.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
+    print(f"{match}: {len(new)} hits written, {changed} changed type")
+
+
+def compare(match: str, relabel: list[str] | None = None) -> None:
     """How often the recheck gives the same type as the first labels, and which pairs changed."""
     _, _, path = where(match)
     old = {int(f): t for f, t in json.loads(path.read_text())["types"]}
-    new_path = path.with_name(f"{match}.recheck.json")
+    new_path = recheck_path(path, match, relabel)
     if not new_path.exists():
-        raise SystemExit(f"{match}: no recheck yet (--recheck 50)")
+        raise SystemExit(f"{match}: no recheck yet ({new_path.name})")
     new = {int(f): t for f, t in json.loads(new_path.read_text())["types"]}
     both = sorted(f for f in new if f in old)
     if not both:
@@ -536,13 +576,26 @@ def main() -> None:
         "--recheck", type=int, metavar="N", help="label N already-labelled hits again, blind"
     )
     parser.add_argument("--compare", action="store_true", help="first labels vs the recheck")
+    parser.add_argument(
+        "--relabel",
+        metavar="TYPES",
+        help="label every hit of these types again, blind (drive,push)",
+    )
+    parser.add_argument("--apply", action="store_true", help="write a finished --relabel back")
     args = parser.parse_args()
+    relabel = args.relabel.split(",") if args.relabel else None
+    if relabel and set(relabel) - set(TYPES.values()):
+        raise SystemExit(f"unknown types: {sorted(set(relabel) - set(TYPES.values()))}")
     if args.count:
         count(args.match)
+    elif args.apply:
+        if relabel is None:
+            raise SystemExit("--apply needs --relabel TYPES")
+        apply(args.match, relabel)
     elif args.compare:
-        compare(args.match)
+        compare(args.match, relabel)
     else:
-        App(args.match, args.recheck).root.mainloop()
+        App(args.match, args.recheck, relabel).root.mainloop()
 
 
 if __name__ == "__main__":

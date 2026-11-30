@@ -88,6 +88,11 @@ floats up is still a drive, a block that goes into the net is still a block.
   back = smash. Fast drop or smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
 - Flat: fast and roughly level = drive, from anywhere; soft from the front to mid-court = push.
+- Push or drive (rule tightened 2026-11-30): a short forward push with little or no backswing,
+  from the front, flat and soft into the other side's mid-court = push. A real swing (racket
+  back, then a fast forward snap), flat and fast = drive, from anywhere, the front too. In
+  between (short swing, medium pace): where the hitter stands decides: front = push, middle or
+  back = drive.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
   around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
   decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.

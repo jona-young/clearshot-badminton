@@ -80,14 +80,19 @@ def _window(x: np.ndarray, k: int, before: int, after: int) -> np.ndarray:
 
 
 def hits_of(
-    match: str, flights: bool = False, swing: bool = False, places: bool = False
+    match: str, flights: bool = False, swing: bool = False, places: bool = False,
+    toes: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(hits x numbers, type index per hit, rally number per hit) for the labelled, typed hits.
     flights: also the hit's 3D flight numbers in metres (bench/shot_flights.py).
     swing: also the hitter's racket arm numbers (bench/shot_swing.py).
     places: also how far the hitter and the next hitter stand from the net, in metres (each with
-    a found flag), from their feet on the court. Added last."""
-    fl = sw = None
+    a found flag), from their feet on the court.
+    toes: also front and back toe distance from the net of the hitter and the next hitter
+    (26-point tracker, bench/outputs/shot_toes, experiments/shot_types/toes_all.py). Added last."""
+    fl = sw = tz = None
+    if toes:
+        tz = json.loads((BENCH / "outputs" / "shot_toes" / f"{match}.json").read_text())
     if flights:
         fl = json.loads((BENCH / "outputs" / "shot_flights" / f"{match}.json").read_text())
     if swing:
@@ -155,6 +160,8 @@ def hits_of(
                 here = [0.0, 0.0] if s is None else [1.0, abs(float(x[k, _slot_cols(s)][2])) * HALF_M]
                 there = [0.0, 0.0] if sn is None else [1.0, abs(float(x[kn, _slot_cols(sn)][2])) * HALF_M]
                 row.append(np.array(here + there, np.float32))
+            if toes:
+                row.append(np.array(tz["hits"].get(str(f), [0.0] * 6), np.float32))
             rows.append(np.concatenate(row))
             ys.append(TYPES.index(t))
             fs.append(ri)

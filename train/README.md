@@ -64,7 +64,8 @@ what came before it (a drive in reply to a smash is a drive). Type keys: **c** c
 the racket meets the shuttle on). Hold a key to see its name big at the top of the video; let
 go to save it. The top left of the video shows the rally, hit, hitter, and the type and hand so
 far (yellow until both are in); the top right shows what the previous hit got. A hit moves on
-once it has both. The serve's type is filled in, so it only needs a hand. **,** / **.** move
+once it has both. The serve is filled in as a backhand serve and
+skipped; press **f** or **x** on it only to change the hand. **,** / **.** move
 between hits, **Backspace** clears a hit's type and hand. Saved to
 `train/labels/shots/<match>.json`; `--count` shows how many of each type and hand. Commit that
 file.

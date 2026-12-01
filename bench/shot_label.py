@@ -5,7 +5,8 @@ Works on the training matches and the bench clips. Every hit is already labelled
 jumps from hit to hit and loops the moment slowed down: from just before the racket meets the
 shuttle until the next hit (at most 2.5 s), so you see where the shuttle goes. Hold a key to see
 its name big on the video; let go to save it. A hit moves on once it has a type and a hand. The
-serve's type (first hit of each rally) is filled in, so it only needs a hand.
+serve (first hit of each rally) is filled in as a backhand serve, so it is skipped; press f or
+x on it to change the hand.
 Progress and result: train/labels/shots/<match>.json, or bench/labels/shots/<clip>.json for a
 bench clip (autosave every 30 s, Ctrl+S, and on quit); reopening carries on at the first hit
 without a type.
@@ -149,6 +150,7 @@ class ShotWork:
         for f, _, _, j, _ in self.hits:
             if j == 0:
                 self.types[f] = SERVE
+                self.hands.setdefault(f, "backhand")  # 277 of 279 labelled serves were backhand
         self.dirty = False
 
     def start_recheck(self, n: int | None) -> None:
@@ -370,7 +372,7 @@ class App:
         w = self.work
         f, _, _, j, _ = w.hits[self.k]
         if j == 0:
-            self.msg = "the serve's type is filled in: press f, h or x for the hand"
+            self.msg = "the serve is filled in (backhand): press f or x only to change the hand"
             self.render()
             return
         w.types[f] = t

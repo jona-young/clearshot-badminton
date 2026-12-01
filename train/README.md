@@ -98,10 +98,11 @@ rest of their half is the middle and the back. Standing on the short service lin
   at the shoulder or lower) = drive.
 - Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
   front, flat and landing past the short service line: fast = drive, anything slower = push.
-- Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
-  around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
-  decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.
-  A flat, fast lift that goes to the back = lift.
+- Lift or drive (rule 2026-12-01): the shuttle decides, not the swing. High enough that the
+  receiver can get a full overhead swing on it = lift. Stays flat, at body height or lower, so
+  the receiver can't swing overhead = drive, however low and upward the swing was (a smash
+  defence met at the knee that goes flat and tight to mid-court is a drive). A flat, fast lift
+  that goes to the back, high enough to take overhead = lift.
 - Push or lift (soft, from the front): swinging up to send it high and deep = lift; a flat,
   guided push, slower than a drive = push. If the swing doesn't tell: the receiver can get under
   it and smash = lift; it has already dropped too low = push.

@@ -46,22 +46,31 @@ v1 turns one fixed-camera video of a badminton match into an interactive 3D cour
 
 A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Prices aim for a 60% gross margin (the share of each sale left after the cost of running the service), the norm for GPU-heavy products. A 20-minute match costs about $0.49 to process and store for 30 days; see Cost estimates.
 
-| Tier | Price (USD) | For | Includes |
-| --- | --- | --- | --- |
-| Free | $0 | Curious players | 2 matches/month, 7-day video, watermarked share links |
-| Pay per match | \~$2.15/match, or 5 for \~$7.50 | Occasional players | Full replay, 30-day video, credits never expire |
-| Player | \~$17/month or $170/year | Regular players, 1–2 sessions a week | \~12 matches/month, full stats, progress over time |
-| Club Small | \~$80/month | Small clubs | \~20 video hours/month, unlimited coaches |
-| Club Medium | \~$240/month | Mid-size clubs | \~60 video hours/month, unlimited coaches |
-| Club Large | \~$595/month | Academies, large clubs | \~150 video hours/month, unlimited coaches |
+Plans are sized in video hours, because processing cost scales with video length. Match counts assume 12-minute matches.
+
+| Tier | Price (USD) | For | Video hours/month | Matches/month (12 min) | Includes |
+| --- | --- | --- | --- | --- | --- |
+| Free | $0 | Curious players | \~0.4 | 2 | 7-day video, watermarked share links |
+| Pay per match | \~$1.90/match, or 5 for \~$6.25 | Occasional players | Per match, up to 15 min each | Per match | Full replay, 30-day video, credits never expire |
+| Player | \~$16/month or $160/year | Regular players, 1–2 sessions a week | 4 | \~20 | Full stats, progress over time |
+| Heavy Player | \~$40/month or $400/year | Players who film most sessions, 3+ a week | 10 | \~50 | Full stats, progress over time |
+| Club Small | \~$80/month | Small clubs | 20 | \~100 | Unlimited coaches |
+| Club Medium | \~$240/month | Mid-size clubs | 60 | \~300 | Unlimited coaches |
+| Club Large | \~$595/month | Academies, large clubs | 150 | \~750 | Unlimited coaches |
 
 - **Clubs pay by video hours, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge about $4 per extra hour or prompt an upgrade; never block uploads mid-season.
-- **Sell matches in packs:** Stripe takes 2.9% + $0.30 per payment, which is 17% of a single $2.15 match but under 7% in a 5-pack.
+- **Sell matches in packs:** Stripe takes 2.9% + $0.30 per payment, which is 19% of a single $1.90 match but under 8% in a 5-pack.
 - **One upload, four players:** in doubles, one person pays and all four get the replay, which is the main growth loop.
 - **Club perk:** members of a paying club get Player access free or discounted.
 - **Sell on the web, not through iOS in-app purchases:** Apple's 15–30% cut would erase the Player tier's margin.
 - **Retention:** raw video is deleted after 30 days on base plans (longer archives on higher tiers). With consent in the terms, a curated set of hard-case clips is kept for training, and match JSON (trajectories, pose) is kept forever.
-- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay has to justify $17 for regulars, more than twice what 2D apps charge.
+- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay has to justify $16 for regulars, more than twice what 2D apps charge.
+
+**Rewards and carryover (rough ideas to work through):** the goal is that customers never lose time they paid for and are rewarded for staying and bringing friends. Rewards are paid in video hours: an hour is worth about $4 to the customer but costs about $1.47 to process, and nothing until it is used.
+
+- [ ] **Carryover hours:** unused hours roll over for one month, up to one month's worth. Example: a Player who uses 1 of 4 hours in March has 7 hours in April. The cap stops someone saving 40 hours and using them all at once.
+- [ ] **Referral credits:** the referrer earns hours worth a share of what the referred friend pays, for as long as the friend stays. Example: at 10%, a friend on Player ($16) earns the referrer about 0.4 hours a month, about 2 matches.
+- [ ] **Points on every bill:** each bill gives points back as hours, like Public Mobile's rewards. Example: at 5%, a Heavy Player ($40) gets about 0.5 hours a month, about 2–3 matches. Rewards loyal customers but doesn't bring in new ones.
 
 ## System architecture
 
@@ -280,6 +289,7 @@ The biggest gaps aren't technical. They're customer validation, consent and priv
 - [ ] Failure UX: what users see when a video can't be processed, and a manual correction tool.
 - [ ] Processing time promise, for example results within 30 minutes of upload.
 - [ ] Large-upload handling: resumable uploads for 2–5 GB phone videos on gym Wi-Fi.
+- [ ] Trim on upload: the user marks the first serve and the end of the last point, and only that stretch is processed. It cuts fake hits from warm-ups, the camera being aimed elsewhere, and post-match handshakes. Tested on 5 training matches: it removes 15 of 142 fake hits. One match whose camera was aimed at another court for the first 1:53 would have had 43 more without a cut.
 - [ ] Doubles handling: when 4 players overlap, how player IDs stay stable.
 - [ ] Camera moved during the video: the court points are clicked once and assumed to hold for the whole video. If the camera is still being adjusted at the start (seen in a training match: set only ~30 s in) or gets bumped later, every position worked out from them is wrong for that stretch. Options: the user marks when the camera is set, or the code notices the picture shifting and skips or re-asks for court points.
 

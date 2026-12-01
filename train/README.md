@@ -83,17 +83,17 @@ rest of their half is the middle and the back.
 
 - High: racket meets the shuttle above the head after a full overhead swing = clear; at head
   height or below = lift. Where the player stands doesn't matter for these two.
-- Soft, falls near the net: racket above the head after a full overhead swing = drop, from
-  anywhere. Otherwise only where the hitter stands decides (rule 2026-11-30 evening): front =
-  net shot, middle or back = block. The swing doesn't matter for these two.
+- Soft, not overhead (rule 2026-11-30 evening): where the hitter stands and where the shuttle
+  lands decide; the swing doesn't. "Short" = lands before the other side's short service line.
+  Front + short = net shot. Front + past it = push. Middle/back + short = block. Middle/back +
+  past it = drive. A soft shot after a full overhead swing that lands short = drop, from anywhere.
 - Fast and downwards: from the front = net kill; from the middle or back = smash. Fast drop or
   smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
 - Drive or smash (rule 2026-11-30 evening): hit above the head AND going down = smash. Anything
   else fast (flat, or hit at the shoulder or lower) = drive.
-- Push or drive (rule 2026-11-30 evening): where the hitter stands decides first. Middle or back,
-  flat = drive, however soft (soft to the net from there = block). Front, flat: fast = drive,
-  anything slower = push; it can go to mid-court or the back.
+- Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
+  front, flat and landing past the short service line: fast = drive, anything slower = push.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
   around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
   decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.

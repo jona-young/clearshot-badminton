@@ -77,22 +77,23 @@ mostly labelled this way already). Read it from the swing, the body and where th
 those don't settle it, the flight decides. A mishit is the shot it was meant to be: a drive that
 floats up is still a drive, a block that goes into the net is still a block.
 
-**Borderline cases.** Where the hitter stands = the front, middle or back third of their own half.
+**Borderline cases.** Where the hitter stands = the middle between their feet at the hit. Front =
+between the net and the short service line (the line you can see, about 2 m from the net); the
+rest of their half is the middle and the back.
 
 - High: racket meets the shuttle above the head after a full overhead swing = clear; at head
   height or below = lift. Where the player stands doesn't matter for these two.
 - Soft, falls near the net: racket above the head after a full overhead swing = drop, from
-  anywhere. A short push of the racket with little or no swing, at head height or below = block,
-  from the back or middle. Underhand from the front = net shot.
-- Fast and downwards: from the front (within about 2.2 m of the net) = net kill; from the middle or
-  back = smash. Fast drop or smash: by the swing; if the swing doesn't tell, one that lands
+  anywhere. Otherwise only where the hitter stands decides (rule 2026-11-30 evening): front =
+  net shot, middle or back = block. The swing doesn't matter for these two.
+- Fast and downwards: from the front = net kill; from the middle or back = smash. Fast drop or
+  smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
-- Flat: fast and roughly level = drive, from anywhere; slower, from the front = push.
-- Push or drive (rule tightened 2026-11-30): a short forward push with little or no backswing,
-  from the front, flat and clearly slower than a drive = push; it can go to mid-court or the
-  back. A real swing (racket back, then a fast forward snap), flat and fast = drive, from
-  anywhere, the front too. In between (short swing, medium pace): where the hitter stands
-  decides: front = push, middle or back = drive.
+- Drive or smash (rule 2026-11-30 evening): hit above the head AND going down = smash. Anything
+  else fast (flat, or hit at the shoulder or lower) = drive.
+- Push or drive (rule 2026-11-30 evening): where the hitter stands decides first. Middle or back,
+  flat = drive, however soft (soft to the net from there = block). Front, flat: fast = drive,
+  anything slower = push; it can go to mid-court or the back.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side
   around chest height and swinging forwards = drive. If the swing doesn't tell, the flight
   decides: a lift climbs in an arc, slows and falls; a drive stays fast and roughly level.

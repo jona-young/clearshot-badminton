@@ -9,21 +9,19 @@ court, one fixed position for the whole session.
   under 18, a parent or guardian signs.
 - [ ] **Phone:** at least 20 GB free and charged; plug it in for sessions over 30 minutes.
 - [ ] **Do Not Disturb** on, so calls and notifications don't interrupt recording.
-- [ ] **Tripod or stand** that reaches 3–4 m (a light stand or a tall tripod with a phone clamp),
-  or a balcony or railing at that height.
+- [ ] **Tripod** with a phone clamp. A normal tripod is fine: the lens about 1.5 m off the floor.
 
 ## Where to put the camera
 
 Pick one of two positions:
 
-1. **Behind the baseline (preferred):** centred behind one baseline, 2–5 m back from it.
-2. **Corner:** back and off one corner of the court, if the space behind the baseline is
-   blocked.
+1. **Corner (preferred):** back and off one corner of the court, looking diagonally across it.
+2. **Behind the baseline (fallback):** centred behind one baseline, 2–5 m back from it, only
+   if there's no room at a corner. From a camera this low, the near players hide the far ones.
 
 In both positions:
 
-- **Height 3–4 m** (lens height). Higher sees over players and the net; lower makes players
-  block the shuttle and the far court.
+- **Height about 1.5 m** (lens height): a normal tripod.
 - **All 4 outer corners of the court must be in frame**, with a little floor visible beyond
   each. The 3D replay is calibrated from these corners.
 - **Nothing in front of the lens:** no spectators, chairs, or players waiting between the
@@ -46,7 +44,7 @@ In both positions:
 ## The gym
 
 - **Avoid bright windows or lights directly behind the far court.** They wash out the shuttle.
-  If you can't avoid them, try the corner position.
+  If you can't avoid them, try a different corner.
 - **Shuttles on neighbouring courts** will be picked up too. That's expected; it's filtered
   out later. Framing your court tightly (corners just inside the edges) helps.
 

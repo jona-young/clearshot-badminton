@@ -1,4 +1,4 @@
-from clearshot.hit_names import RALLY_PAUSE_S, Hit, Rally, carry_on
+from clearshot.hit_names import RALLY_PAUSE_S, Hit, Rally, carry_on, keep_heard
 
 FPS = 30.0
 GAP = round(RALLY_PAUSE_S * FPS)
@@ -39,3 +39,10 @@ def test_long_pause_inside_a_kept_rally_splits_it():
     out = carry_on([r], [(100, True), (100 + GAP + 5, False)], FPS)
     assert frames(out) == [[100], [100 + GAP + 5]]
     assert out[1].serve_near is False
+
+
+def test_keep_heard_drops_quiet_carried_hits_but_never_the_serve():
+    out = carry_on([rally([100, 130])], [(f, True) for f in (100, 130, 160, 190)], FPS)
+    out = keep_heard(out, {130, 190})
+    assert frames(out) == [[100, 130, 190]]
+    assert out[0].end_frame == 190

@@ -7,7 +7,8 @@ taken from labels:
   2. rallies    each stretch the live/dead detector calls live, holding at least one hit, is a
                 rally; its first hit is the serve, and that hit's side is the serving side.
                 A rally then carries on through hits the live/dead detector dropped while each
-                comes within RALLY_PAUSE_S of the hit before (its score can dip mid-rally)
+                comes within RALLY_PAUSE_S of the hit before (its score can dip mid-rally),
+                keeping only those where the live score reaches CARRY_MIN_LIVE
   3. players    the follower (clearshot.follow) numbers the players; pictures of each are cut
                 from the video; the look model learns the match and links the rallies; the
                 serve rules name partners (clearshot.serve_rules); then each rally is cut
@@ -50,6 +51,10 @@ MIN_GAP_S = 0.25  # hits are never closer than ~0.28 s
 # split rallies (the next hit then counted as a serve); carrying on: names right 1,079 -> 1,112
 # of 1,366, fake serves 115 -> 49, fake hits 136 -> 187 (mostly knocks right after a rally).
 RALLY_PAUSE_S = 2.2
+# A hit carried that way stays only if the live score near it (as in_live_play) reaches this.
+# Most carried fakes (knocks after a rally) sit at ~0. BR09-12, right / (labelled + fake):
+# 1,016 / (1,172 + 126) = 78.3% -> 1,010 / (1,172 + 92) = 79.9% (7 real hits lost, all BR11).
+CARRY_MIN_LIVE = 0.02
 WHO_MODEL = "hit_who.pt"
 LOOK_MODEL = "look_far.pt"  # learns the match, links rallies (bench/look_model.py --far)
 STRETCH_LOOK_MODEL = "look_hit_nr.pt"  # follows partners across crossings; fills in jumpers
@@ -105,9 +110,9 @@ def panel_hits(doc: dict, device: str) -> list[tuple[int, bool]]:
 
 
 def in_live_play(
-    doc: dict, live: np.ndarray | None, hits: list[tuple[int, bool]]
+    doc: dict, live: np.ndarray | None, hits: list[tuple[int, bool]], cutoff: float = LIVE_CUTOFF
 ) -> list[tuple[int, bool]]:
-    """The hits where the live/dead detector says play is live (all of them without it)."""
+    """The hits where the live score reaches `cutoff` (all of them without the detector)."""
     if live is None:
         return hits
     fps = doc["video"]["fps"]
@@ -116,7 +121,7 @@ def in_live_play(
     keep = []
     for f, near in hits:
         m = (frames >= f - a) & (frames <= f + b)
-        if live[m].max(initial=0.0) >= LIVE_CUTOFF:
+        if live[m].max(initial=0.0) >= cutoff:
             keep.append((f, near))
     return keep
 
@@ -162,6 +167,14 @@ def carry_on(rallies: list[Rally], hits: list[tuple[int, bool]], fps: float) -> 
         r.hits = [Hit(f, near, len(out)) for f, near in run]
         out.append(r)
     return out
+
+
+def keep_heard(rallies: list[Rally], heard: set[int]) -> list[Rally]:
+    """Each rally without the hits whose frame is not in `heard` (the hits where the live score
+    reaches CARRY_MIN_LIVE). A rally's first hit always stays; its end frame doesn't change."""
+    for r in rallies:
+        r.hits = [h for k, h in enumerate(r.hits) if k == 0 or h.frame in heard]
+    return rallies
 
 
 def rallies_from_live(doc: dict, live: np.ndarray, hits: list[tuple[int, bool]]) -> list[Rally]:
@@ -353,6 +366,7 @@ def hit_names(
         if live is None:
             raise SystemExit("rallies need the live/dead detector (weights/live_dead.pt)")
         out = carry_on(rallies_from_live(doc, live, hits), every, fps)
+        out = keep_heard(out, {f for f, _ in in_live_play(doc, live, every, CARRY_MIN_LIVE)})
     else:
         lead = round(0.5 * fps)
         ends = np.array([e for _, e in rallies])

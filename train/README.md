@@ -98,6 +98,9 @@ rest of their half is the middle and the back. Standing on the short service lin
   at the shoulder or lower) = drive.
 - Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
   front, flat and landing past the short service line: fast = drive, anything slower = push.
+  From the front the shuttle decides, not the swing (rule 2026-12-01): push unless the shuttle
+  is clearly fast, like a fast flat or downward drive. A hard swing alone doesn't make it a
+  drive. A shot that brushes the net = the closest type, usually push.
 - Lift or drive (rule 2026-12-01): the shuttle decides, not the swing. High enough that the
   receiver can get a full overhead swing on it = lift. Stays flat, at body height or lower, so
   the receiver can't swing overhead = drive, however low and upward the swing was (a smash

@@ -14,6 +14,12 @@ Clues per moment (body sizes in the picture differ, so distances are in body hei
   wrist_up        how high the higher wrist is above the shoulders
   dot_dx, dot_dy  where the shuttle is from the middle of the player's box (capped)
   dot_seen        the shuttle is seen at that moment (0/1)
+
+A player not followed at a moment is taken from the nearest body-point frame (either side,
+within GAP_FILL_S) where they are followed: their box and wrists from there, against the
+shuttle at that moment. Without this every clue stayed 0, and wrist_dot 0 reads as "wrist on
+the shuttle", so a player with no box was often picked. Full run, BR09-12 (corner
+filming): 1,013 -> 1,016 hits with the right name (5 fixed, 2 broken).
 """
 
 from __future__ import annotations
@@ -31,6 +37,7 @@ N_IN = K * len(CLUES) + 1  # + nearest wrist at the hit
 _WRISTS, _SHOULDERS = (9, 10), (5, 6)
 _MIN_CONF = 0.3
 _CAP = 3.0
+GAP_FILL_S = 0.75  # how far in time to look for a missing player (flat from 0.3 s)
 
 
 def _dot(doc: dict, f: int):
@@ -188,6 +195,19 @@ def fill_by_look(
     return out
 
 
+def _nearest_followed(pf, tracks, number, g, i, max_frames):
+    """(index, person) of the body-point frame nearest frame g, either side and within
+    max_frames, where `number` is followed; (i, None) if none."""
+    n = int(max_frames) + 2
+    for ii in sorted(range(max(0, i - n), min(len(pf), i + n + 1)), key=lambda ii: (abs(pf[ii] - g), ii)):
+        if abs(pf[ii] - g) > max_frames:
+            break
+        jj = next((jj for jj, k in tracks[ii].items() if k == number), None)
+        if jj is not None:
+            return ii, jj
+    return i, None
+
+
 def clues(doc: dict, tracks: list[dict], number: int, f: int, pose_frames=None) -> np.ndarray:
     """K x len(CLUES) for one followed player around a hit at frame f."""
     poses = doc["poses"]
@@ -201,6 +221,8 @@ def clues(doc: dict, tracks: list[dict], number: int, f: int, pose_frames=None) 
         j = next((j for j, k in tracks[i].items() if k == number), None)
         dot = _dot(doc, g)
         out[t, 6] = float(dot is not None)
+        if j is None:
+            i, j = _nearest_followed(pf, tracks, number, g, i, GAP_FILL_S * fps)
         if j is None:
             prev = None
             continue
@@ -222,7 +244,7 @@ def clues(doc: dict, tracks: list[dict], number: int, f: int, pose_frames=None) 
                 out[t, 1] = min(np.hypot(*(w - dot)) / h, _CAP)
             else:
                 out[t, 1] = _CAP
-            if prev is not None:
+            if prev is not None and pf[i] != prev[0]:  # a filled moment may reuse the last frame
                 dt = max(abs(pf[i] - prev[0]) / fps, 1e-3)
                 out[t, 2] = min(np.hypot(*(w - prev[1])) / h / dt, 20.0) / 20.0
             prev = (pf[i], w, h)

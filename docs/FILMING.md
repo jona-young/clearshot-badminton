@@ -13,13 +13,13 @@ court, one fixed position for the whole session.
 
 ## Where to put the camera
 
-Pick one of two positions:
+**Corner only:** back and off one corner of the court, looking diagonally across it.
 
-1. **Corner (preferred):** back and off one corner of the court, looking diagonally across it.
-2. **Behind the baseline (fallback):** centred behind one baseline, 2–5 m back from it, only
-   if there's no room at a corner. From a camera this low, the near players hide the far ones.
+Don't film from behind the baseline with one camera. From a camera this low, the near players
+hide the far ones, and Clearshot can't tell who hit the shuttle. Baseline filming will need a
+second camera, which isn't supported yet.
 
-In both positions:
+Also:
 
 - **Height about 1.5 m** (lens height): a normal tripod.
 - **All 4 outer corners of the court must be in frame**, with a little floor visible beyond

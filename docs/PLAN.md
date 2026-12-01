@@ -289,6 +289,7 @@ The biggest gaps aren't technical. They're customer validation, consent and priv
 - [ ] Failure UX: what users see when a video can't be processed, and a manual correction tool.
 - [ ] Processing time promise, for example results within 30 minutes of upload.
 - [ ] Large-upload handling: resumable uploads for 2–5 GB phone videos on gym Wi-Fi.
+- [ ] Trim on upload: the user marks the first serve and the end of the last point, and only that stretch is processed. It cuts fake hits from warm-ups, the camera being aimed elsewhere, and post-match handshakes. Tested on 5 training matches: it removes 15 of 142 fake hits. One match whose camera was aimed at another court for the first 1:53 would have had 43 more without a cut.
 - [ ] Doubles handling: when 4 players overlap, how player IDs stay stable.
 - [ ] Camera moved during the video: the court points are clicked once and assumed to hold for the whole video. If the camera is still being adjusted at the start (seen in a training match: set only ~30 s in) or gets bumped later, every position worked out from them is wrong for that stretch. Options: the user marks when the camera is set, or the code notices the picture shifting and skips or re-asks for court points.
 

@@ -80,7 +80,7 @@ floats up is still a drive, a block that goes into the net is still a block.
 
 **Borderline cases.** Where the hitter stands = the middle between their feet at the hit. Front =
 between the net and the short service line (the line you can see, about 2 m from the net); the
-rest of their half is the middle and the back.
+rest of their half is the middle and the back. Standing on the short service line counts as front.
 
 - High: racket meets the shuttle above the head after a full overhead swing = clear; at head
   height or below = lift. Where the player stands doesn't matter for these two.
@@ -88,11 +88,14 @@ rest of their half is the middle and the back.
   lands decide; the swing doesn't. "Short" = lands before the other side's short service line.
   Front + short = net shot. Front + past it = push. Middle/back + short = block. Middle/back +
   past it = drive. A soft shot after a full overhead swing that lands short = drop, from anywhere.
-- Fast and downwards: from the front = net kill; from the middle or back = smash. Fast drop or
+- Net kill (rule 2026-12-01): from the front, hit downwards from above the net = net kill, fast or
+  soft (a small tap counts), wherever it lands.
+- Fast and downwards from the middle or back = smash. Fast drop or
   smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
-- Drive or smash (rule 2026-11-30 evening): hit above the head AND going down = smash. Anything
-  else fast (flat, or hit at the shoulder or lower) = drive.
+- Drive or smash (rule 2026-11-30 evening): hit above the head AND clearly going down = smash.
+  If you have to look twice to see it going down, it is flat. Anything else fast (flat, or hit
+  at the shoulder or lower) = drive.
 - Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
   front, flat and landing past the short service line: fast = drive, anything slower = push.
 - Lift or drive: look at the swing first: met low and swinging up = lift; met out to the side

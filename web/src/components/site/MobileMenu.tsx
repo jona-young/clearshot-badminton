@@ -18,20 +18,20 @@ export function MobileMenu() {
         <MenuIcon />
         <span className="sr-only">Open menu</span>
       </SheetTrigger>
-      <SheetContent side="right" className="p-6">
-        <SheetTitle>{site.name}</SheetTitle>
+      <SheetContent side="right" className="border-l-[3px] border-foreground bg-background p-6">
+        <SheetTitle className="font-marker text-2xl lowercase">{site.name}</SheetTitle>
         <nav className="mt-4 flex flex-col gap-1">
           {[...nav, { href: "/contact", label: "Contact" }].map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={close}
-              className={buttonVariants({ variant: "ghost", className: "justify-start" })}
+              className="rounded-[12px] px-2 py-2 text-[17px] hover:bg-card"
             >
               {item.label}
             </Link>
           ))}
-          <Link href="/replay" onClick={close} className={buttonVariants({ className: "mt-2" })}>
+          <Link href="/replay" onClick={close} className={buttonVariants({ size: "lg", className: "mt-4" })}>
             Try the demo
           </Link>
         </nav>

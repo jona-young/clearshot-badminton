@@ -76,7 +76,7 @@
   --secondary: #ECE8DC;
   --secondary-foreground: var(--ink);
   --muted: #ECE8DC;
-  --muted-foreground: #4A5060;
+  --muted-foreground: #3A3F4A;
   --accent: var(--volt);
   --accent-foreground: var(--ink);
   --destructive: oklch(0.577 0.245 27.325);
@@ -142,5 +142,19 @@
   }
   html {
     @apply font-sans;
+  }
+}
+/* Page width and side padding from the design (docs/brand/website/index.html): 1200px, 40px sides. */
+@layer components {
+  .page-wrap {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 1200px;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 48rem) {
+    .page-wrap {
+      padding-inline: 2.5rem;
+    }
   }
 }

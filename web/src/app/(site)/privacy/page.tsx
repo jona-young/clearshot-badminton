@@ -13,13 +13,11 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <>
-      <PageHeader title="Privacy policy" />
-      <div className="px-4">
-        <DraftNotice>
+      <PageHeader title="Privacy policy" note="the fine print" />
+      <DraftNotice>
           Draft outline, not in force. This policy has not been reviewed by a lawyer yet. The final version will
           replace this page before launch.
         </DraftNotice>
-      </div>
       <Prose>
         <h2>What we collect</h2>
         <ul>

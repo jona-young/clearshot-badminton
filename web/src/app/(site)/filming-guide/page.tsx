@@ -22,7 +22,7 @@ function loadGuide(): string {
 export default function FilmingGuidePage() {
   return (
     <>
-      <PageHeader title="Filming guide" intro="One phone, one court, one fixed position for the whole session." />
+      <PageHeader title="Filming guide" note="get the shot right" intro="One phone, one court, one fixed position for the whole session." />
       <Prose>
         <div className="[&_table]:mt-4 [&_table]:w-full [&_table]:text-sm [&_td]:border-t [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top [&_td]:text-muted-foreground [&_th]:py-2 [&_th]:pr-3 [&_th]:text-left [&_input]:mr-2 [&_ul:has(input)]:list-none [&_ul:has(input)]:pl-0">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{loadGuide()}</ReactMarkdown>

@@ -8,26 +8,26 @@ import { MobileMenu } from "./MobileMenu";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="-ml-1 block">
+    <header className="sticky top-0 z-40 bg-background/90 backdrop-blur">
+      <div className="page-wrap flex items-center justify-between gap-4 py-4 md:py-6">
+        <Link href="/" className="-my-2 -ml-1.5 block">
           <Image
             src="/brand/svg/clearshot-logo-horizontal-color.svg"
             alt={`${site.name} home`}
             width={635}
             height={168}
             priority
-            className="h-10 w-auto"
+            className="h-11 w-auto md:h-[52px]"
           />
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-7 md:flex">
           {nav.map((item) => (
-            <Link key={item.href} href={item.href} className={buttonVariants({ variant: "ghost" })}>
+            <Link key={item.href} href={item.href} className="text-[15px] hover:opacity-85">
               {item.label}
             </Link>
           ))}
-          <Link href="/replay" className={buttonVariants({ className: "ml-2" })}>
+          <Link href="/replay" className={buttonVariants({ size: "lg" })}>
             Try the demo
           </Link>
         </nav>

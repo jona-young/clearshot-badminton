@@ -88,9 +88,10 @@ rest of their half is the middle and the back. Standing on the short service lin
   lands decide; the swing doesn't. "Short" = lands before the other side's short service line.
   Front + short = net shot. Front + past it = push. Middle/back + short = block. Middle/back +
   past it = drive. A soft shot after a full overhead swing that lands short = drop, from anywhere.
-- Net kill (rule 2026-12-01): from the front, hit downwards from above the net = net kill, fast or
-  soft (a small tap counts), wherever it lands.
-- Fast and downwards from the middle or back = smash. Fast drop or
+- Net kill (rule 2026-12-02): from the front, hit downwards from above the net with a short tap
+  or punch = net kill, fast or soft, wherever it lands. A full overhead swing going down at the
+  net = smash, not net kill.
+- Fast and downwards from the middle or back, or after a full overhead swing from anywhere = smash. Fast drop or
   smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
 - Drive or smash (rule changed 2026-12-01 night): hit overhead AND going down, even slightly =

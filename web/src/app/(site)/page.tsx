@@ -1,29 +1,21 @@
 import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 
-import { BlurFade } from "@/components/ui/blur-fade";
+import { Highlight, MarkerNote } from "@/components/site/Brand";
+import { CourtPicture } from "@/components/site/CourtPicture";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DotPattern } from "@/components/ui/dot-pattern";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { features, setupNumbers, site, steps } from "@/content/site";
-import { cn } from "@/lib/utils";
 
-// The brand's Volt highlighter stroke behind the end of the tagline (after its last comma).
-function Tagline({ text }: { text: string }) {
-  const cut = text.lastIndexOf(", ");
-  if (cut < 0) return text;
+// Layout follows the landing page design in docs/brand/website/index.html.
+
+function SectionTitle({ note, title }: { note: string; title: string }) {
   return (
-    <>
-      {text.slice(0, cut + 2)}
-      <span className="relative inline-block">
-        <span
-          aria-hidden
-          className="absolute top-[0.5em] -right-2 -left-1.5 h-[0.45em] -rotate-[1.5deg] rounded-[6px_14px_4px_12px/10px_4px_12px_6px] bg-volt"
-        />
-        <span className="relative">{text.slice(cut + 2)}</span>
-      </span>
-    </>
+    <div className="flex flex-col gap-3">
+      <MarkerNote className="text-xl">{note}</MarkerNote>
+      <h2 className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.03em] md:text-[44px]">{title}</h2>
+    </div>
   );
 }
 
@@ -31,129 +23,119 @@ export default function Home() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <DotPattern
-          className={cn(
-            "text-primary/25",
-            "[mask-image:radial-gradient(520px_circle_at_center,white,transparent)]",
-          )}
-        />
-        <div className="relative mx-auto flex max-w-4xl flex-col items-center px-4 py-24 text-center md:py-32">
-          <BlurFade>
-            <div className="rounded-full border-2 border-foreground bg-card px-4 py-1 font-mono text-xs font-bold uppercase tracking-wider">
-              Singles and doubles · one phone · real club gyms
-            </div>
-          </BlurFade>
-          <BlurFade delay={0.1}>
-            <h1 className="mt-6 text-5xl font-extrabold tracking-tighter md:text-6xl">
-              <Tagline text={site.tagline} />
-            </h1>
-          </BlurFade>
-          <BlurFade delay={0.2}>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">{site.description}</p>
-          </BlurFade>
-          <BlurFade delay={0.3} className="mt-8 flex flex-wrap justify-center gap-3">
+      <section className="page-wrap flex flex-wrap items-center gap-12 pt-8 pb-12 md:pt-14">
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[22px]">
+          <MarkerNote>badminton, but with receipts</MarkerNote>
+          <h1 className="text-[46px] leading-[1.02] font-extrabold tracking-[-0.04em] sm:text-[68px]">
+            Every rally,
+            <br />
+            <Highlight>broken down.</Highlight>
+          </h1>
+          <p className="max-w-[500px] text-[19px] leading-normal text-muted-foreground">{site.description}</p>
+          <div className="flex flex-wrap gap-3.5">
             <Link href="/replay" className={buttonVariants({ size: "lg" })}>
-              Try the 3D demo <ArrowRightIcon data-icon="inline-end" />
+              Try the 3D demo
             </Link>
             <Link href="/pricing" className={buttonVariants({ size: "lg", variant: "outline" })}>
               See pricing
             </Link>
-          </BlurFade>
+          </div>
         </div>
-      </section>
-
-      {/* What you need */}
-      <section className="border-y bg-muted/40">
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-6 px-4 py-10 text-center md:grid-cols-4">
-          {setupNumbers.map((n) => (
-            <div key={n.label}>
-              <p className="font-mono text-3xl font-bold">
-                <NumberTicker value={n.value} />
-                {n.suffix}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">{n.label}</p>
-            </div>
-          ))}
+        <div className="min-w-0 flex-[1_1_480px]">
+          <CourtPicture />
         </div>
       </section>
 
       {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 py-20">
-        <BlurFade inView>
-          <h2 className="text-center text-3xl font-extrabold tracking-tighter">What you get</h2>
-        </BlurFade>
-        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {features.map((f, i) => (
-            <BlurFade key={f.title} inView delay={0.05 * i}>
-              <Card className="h-full">
-                <CardHeader>
-                  <CardTitle>{f.title}</CardTitle>
-                  <CardDescription>{f.body}</CardDescription>
-                </CardHeader>
-              </Card>
-            </BlurFade>
+      <section className="page-wrap pb-20">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {features.map((f) => (
+            <Card key={f.title} className="h-full">
+              <CardHeader>
+                <CardTitle>{f.title}</CardTitle>
+                <CardDescription>{f.body}</CardDescription>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* What you need */}
+      <section className="page-wrap pb-20">
+        <SectionTitle note="the whole kit" title="What you need" />
+        <div className="mt-8 grid grid-cols-2 gap-5 md:grid-cols-4">
+          {setupNumbers.map((n) => (
+            <div key={n.label} className="rounded-[16px] border-[3px] border-foreground bg-card px-5 py-4">
+              <p className="font-mono text-3xl font-bold">
+                <NumberTicker value={n.value} />
+                {n.suffix}
+              </p>
+              <p className="mt-1 text-[15px] text-muted-foreground">{n.label}</p>
+            </div>
           ))}
         </div>
       </section>
 
       {/* How it works */}
-      <section className="bg-muted/40">
-        <div className="mx-auto max-w-5xl px-4 py-20">
-          <BlurFade inView>
-            <h2 className="text-center text-3xl font-extrabold tracking-tighter">How it works</h2>
-          </BlurFade>
-          <ol className="mt-10 grid gap-8 md:grid-cols-3">
-            {steps.map((s, i) => (
-              <BlurFade key={s.title} inView delay={0.1 * i}>
-                <li className="text-center">
-                  <span className="mx-auto flex size-10 items-center justify-center rounded-full border-2 border-foreground bg-volt font-mono font-bold text-foreground">
+      <section className="page-wrap pb-20">
+        <SectionTitle note="three steps" title="How it works" />
+        <ol className="mt-8 grid gap-5 md:grid-cols-3">
+          {steps.map((s, i) => (
+            <li key={s.title}>
+              <Card className="h-full">
+                <CardHeader>
+                  <span className="flex size-10 items-center justify-center rounded-full border-[3px] border-foreground bg-volt font-mono font-bold">
                     {i + 1}
                   </span>
-                  <h3 className="mt-4 text-lg font-extrabold">{s.title}</h3>
-                  <p className="mt-2 text-muted-foreground">{s.body}</p>
-                </li>
-              </BlurFade>
-            ))}
-          </ol>
-          <p className="mt-10 text-center">
-            <Link href="/filming-guide" className={buttonVariants({ variant: "link" })}>
-              Read the filming guide <ArrowRightIcon data-icon="inline-end" />
-            </Link>
-          </p>
-        </div>
+                  <CardTitle className="mt-3">{s.title}</CardTitle>
+                  <CardDescription>{s.body}</CardDescription>
+                </CardHeader>
+              </Card>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-8">
+          <Link href="/filming-guide" className={buttonVariants({ size: "lg", variant: "outline" })}>
+            Read the filming guide <ArrowRightIcon data-icon="inline-end" />
+          </Link>
+        </p>
       </section>
 
       {/* Clubs and players */}
-      <section className="mx-auto grid max-w-5xl gap-4 px-4 py-20 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>For clubs and coaches</CardTitle>
-            <CardDescription>
-              One plan for the whole club, priced by hours of video. Every coach can use it, so there are no seats to
-              count.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>For players</CardTitle>
-            <CardDescription>
-              Start free, pay per match, or pick a monthly plan if you play every week. In doubles, one upload gives all
-              four players the replay.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <section className="page-wrap pb-20">
+        <SectionTitle note="who it's for" title="Clubs and players" />
+        <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>For clubs and coaches</CardTitle>
+              <CardDescription>
+                One plan for the whole club, priced by hours of video. Every coach can use it, so there are no seats
+                to count.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>For players</CardTitle>
+              <CardDescription>
+                Start free, pay per match, or pick a monthly plan if you play every week. In doubles, one upload gives
+                all four players the replay.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
       </section>
 
       {/* Call to action */}
-      <section className="border-t">
-        <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center">
-          <h2 className="text-3xl font-extrabold tracking-tighter">See a rally in 3D</h2>
-          <p className="mt-3 text-muted-foreground">
-            The demo plays a simulated match. Drag to walk around the court.
-          </p>
-          <Link href="/replay" className={buttonVariants({ size: "lg", className: "mt-6" })}>
+      <section className="page-wrap pb-24">
+        <div className="flex flex-col items-start gap-5 rounded-[22px] border-[3px] border-foreground bg-volt px-6 py-10 shadow-[8px_8px_0_var(--foreground)] md:flex-row md:items-center md:justify-between md:px-10">
+          <div>
+            <h2 className="text-[32px] leading-tight font-extrabold tracking-[-0.03em] md:text-[40px]">
+              See a rally in 3D
+            </h2>
+            <p className="mt-2 text-[17px]">The demo plays a simulated match. Drag to walk around the court.</p>
+          </div>
+          <Link href="/replay" className={buttonVariants({ size: "lg", className: "shadow-[4px_4px_0_#fff]" })}>
             Open the demo <ArrowRightIcon data-icon="inline-end" />
           </Link>
         </div>

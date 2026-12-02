@@ -67,7 +67,7 @@ export default function Home() {
           {setupNumbers.map((n) => (
             <div key={n.label} className="rounded-[16px] border-[3px] border-foreground bg-card px-5 py-4">
               <p className="font-mono text-3xl font-bold">
-                <NumberTicker value={n.value} />
+                <NumberTicker value={n.value} decimalPlaces={"decimals" in n ? n.decimals : 0} />
                 {n.suffix}
               </p>
               <p className="mt-1 text-[15px] text-muted-foreground">{n.label}</p>

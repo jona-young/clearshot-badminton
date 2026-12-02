@@ -50,12 +50,12 @@ export const features = [
   },
   {
     title: "One phone, nothing to wear",
-    body: "No sensors on rackets or players. A phone on a tall tripod is all you need.",
+    body: "No sensors on rackets or players. A phone on a normal tripod is all you need.",
   },
 ] as const;
 
 export const steps = [
-  { title: "Film", body: "Put a phone on a tripod 3–4 m high behind one baseline and record the match." },
+  { title: "Film", body: "Put a phone on a normal tripod, back and off one corner of the court, and record the match." },
   { title: "Upload", body: "Upload the video from your browser." },
   { title: "Watch", body: "Open the 3D replay and share the link with your partner, opponents or coach." },
 ] as const;
@@ -63,7 +63,7 @@ export const steps = [
 // docs/FILMING.md, shown as quick numbers on the landing page.
 export const setupNumbers = [
   { value: 1, suffix: " phone", label: "on a tripod" },
-  { value: 3, suffix: "–4 m", label: "lens height" },
+  { value: 1.5, decimals: 1, suffix: " m", label: "lens height, from a corner" },
   { value: 60, suffix: " fps", label: "frame rate, at 1080p" },
   { value: 4, suffix: " corners", label: "of the court in frame" },
 ] as const;
@@ -175,7 +175,7 @@ export const retention = {
 export const faqs = [
   {
     q: "What do I need to film a match?",
-    a: "One phone and a tripod or stand that reaches 3–4 m. Put it behind one baseline so all four corners of the court are in the picture. The filming guide has the details.",
+    a: "One phone and a normal tripod, with the lens about 1.5 m off the floor. Put it back and off one corner of the court so all four corners of the court are in the picture. The filming guide has the details.",
   },
   {
     q: "Does it work in a busy gym with other games going on?",

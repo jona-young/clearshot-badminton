@@ -93,9 +93,9 @@ rest of their half is the middle and the back. Standing on the short service lin
 - Fast and downwards from the middle or back = smash. Fast drop or
   smash: by the swing; if the swing doesn't tell, one that lands
   within about a step past the service line is a drop, well into mid-court a smash.
-- Drive or smash (rule 2026-11-30 evening): hit above the head AND clearly going down = smash.
-  If you have to look twice to see it going down, it is flat. Anything else fast (flat, or hit
-  at the shoulder or lower) = drive.
+- Drive or smash (rule changed 2026-12-01 night): hit overhead AND going down, even slightly =
+  smash. Overhead but flat (not going down at all, e.g. a short player's full overhead swing)
+  = drive. Anything else fast (flat, or hit at the shoulder or lower) = drive.
 - Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
   front, flat and landing past the short service line: fast = drive, anything slower = push.
   From the front the shuttle decides, not the swing (rule 2026-12-01): push unless the shuttle
@@ -112,6 +112,9 @@ rest of their half is the middle and the back. Standing on the short service lin
 - Judge reach against a player of normal height, not the actual (maybe very tall) opponent.
 - Only what the video shows counts: the swing, the body, where they stand, the flight. Not what
   you know about this player from other rallies.
+- Hits the net tape (rule 2026-12-01 night): it carries on much as it would have (brushes over,
+  goes across like a drive) = the closest type. It is stopped or turned on its way up, so you
+  can't see the shot it would have been = **u**.
 - Can't decide in about 3 s, shuttle hidden, or a mishit where you can't tell what was meant = **u**.
   Don't guess.
 - A flick serve is still a serve.

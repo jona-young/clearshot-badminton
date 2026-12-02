@@ -76,7 +76,7 @@
   --secondary: #ECE8DC;
   --secondary-foreground: var(--ink);
   --muted: #ECE8DC;
-  --muted-foreground: #4A5060;
+  --muted-foreground: #3A3F4A;
   --accent: var(--volt);
   --accent-foreground: var(--ink);
   --destructive: oklch(0.577 0.245 27.325);

@@ -16,26 +16,29 @@ export default function ContactPage() {
     <>
       <PageHeader
         title="Contact us"
+        note="say hi"
         intro="Running a club, coaching, or just want to see your own game? Tell us what you need."
       />
-      <section className="mx-auto max-w-xl px-4 pb-20">
-        {site.contactEmail ? (
-          <Card>
+      {site.contactEmail ? (
+        <section className="page-wrap pb-20">
+          <Card className="max-w-xl">
             <CardContent className="pt-2">
               <ContactForm to={site.contactEmail} />
               <p className="mt-6 text-sm text-muted-foreground">
                 Or email us directly at{" "}
-                <a href={`mailto:${site.contactEmail}`} className="text-primary underline-offset-4 hover:underline">
+                <a href={`mailto:${site.contactEmail}`} className="font-bold text-foreground underline decoration-volt decoration-[3px] underline-offset-4">
                   {site.contactEmail}
                 </a>
                 .
               </p>
             </CardContent>
           </Card>
-        ) : (
+        </section>
+      ) : (
+        <div className="pb-20">
           <DraftNotice>The contact email isn&apos;t set up yet. It will appear here before launch.</DraftNotice>
-        )}
-      </section>
+        </div>
+      )}
     </>
   );
 }

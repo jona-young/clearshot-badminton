@@ -11,10 +11,8 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
-      <PageHeader title="About Clearshot" intro={site.tagline} />
-      <div className="px-4">
-        <DraftNotice>Draft: the founder story and team section still need to be written.</DraftNotice>
-      </div>
+      <PageHeader title="About Clearshot" intro={site.tagline} note="made for club badminton" />
+      <DraftNotice>Draft: the founder story and team section still need to be written.</DraftNotice>
       <Prose>
         <h2>Why we built it</h2>
         <p>

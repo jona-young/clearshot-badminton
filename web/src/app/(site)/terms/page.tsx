@@ -13,13 +13,11 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <>
-      <PageHeader title="Terms of service" />
-      <div className="px-4">
-        <DraftNotice>
+      <PageHeader title="Terms of service" note="the fine print" />
+      <DraftNotice>
           Draft outline, not in force. These terms have not been reviewed by a lawyer yet. The final version will
           replace this page before launch.
         </DraftNotice>
-      </div>
       <Prose>
         <h2>What {site.name} does</h2>
         <p>

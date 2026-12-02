@@ -113,8 +113,9 @@ rest of their half is the middle and the back. Standing on the short service lin
 - Only what the video shows counts: the swing, the body, where they stand, the flight. Not what
   you know about this player from other rallies.
 - Hits the net tape (rule 2026-12-01 night): it carries on much as it would have (brushes over,
-  goes across like a drive) = the closest type. It is stopped or turned on its way up, so you
-  can't see the shot it would have been = **u**.
+  goes across like a drive) = the closest type. It is stopped or turned on its way up = the shot
+  they were trying to hit, read from where they stand and the swing (a low lift from the front
+  that hits the tape = lift). Only if that doesn't tell = **u**.
 - Can't decide in about 3 s, shuttle hidden, or a mishit where you can't tell what was meant = **u**.
   Don't guess.
 - A flick serve is still a serve.

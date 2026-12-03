@@ -25,6 +25,7 @@ Update this file in the same commit as any page change.
 | Contact | `/contact` | Waiting | `site.ts` `contactEmail` | The contact email address |
 | Terms | `/terms` | Draft outline | PLAN.md "Legal and privacy" | Lawyer's text: liability, refunds, cancellation, governing law, training-consent wording |
 | Privacy | `/privacy` | Draft outline | PLAN.md "Legal and privacy", "Retention" | Lawyer's text: GDPR, storage location, who data is shared with, delete-my-data steps |
+| Results | `/results` | Prototype (BR09 data) | match JSON (`?src=`), video (`?video=` or Open video) | Uploader field in match JSON; how each rally ended; forehand/backhand; player positions for shots without a flight |
 
 ## Open questions (FAQ answers waiting on a decision)
 

@@ -83,6 +83,7 @@ class Hit:
     player: int | None = None  # name 1-4, None if no player could be picked
     number: int | None = None  # the follower's number of the picked player
     foot_m: list[float] | None = None  # the picked player's feet (court m) at the hit
+    box: tuple[int, list] | None = None  # the picked player's (body-point frame, box) at the hit
 
 
 @dataclass
@@ -446,6 +447,7 @@ def hit_names(
                 k = int(who(torch.from_numpy(pair[None]).to(device))[0].argmax())
             h.number = cands[k]
             h.foot_m = hitter_foot(poses, t, pf, h.number, h.frame)
+            h.box = (hitter_boxes(poses, t, pf, h.number, h.frame) or [None])[0]
             h.player = stretches.name_at(sts, poses, h.rally, h.number, h.frame)
             if h.player is None:  # no stretch holds them: their team's name closer by clues
                 g = named[h.rally].get(h.number)

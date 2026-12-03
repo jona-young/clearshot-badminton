@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
-  checkMatch,
   type FlownRally,
   formatClock,
   peakHeight,
@@ -11,6 +10,7 @@ import {
   speedKmh,
   withFlights,
 } from "@/lib/replay";
+import { useMatch } from "@/lib/useMatch";
 import type { Match } from "@/types/match";
 
 import type { Clock } from "./clock";
@@ -25,40 +25,8 @@ const PRESETS: { id: ViewPreset; label: string }[] = [
 ];
 const DEFAULT_SRC = "/examples/simulated.match.json";
 
-function useMatch(): { match: Match | null; error: string | null; load: (f: File) => void } {
-  const [match, setMatch] = useState<Match | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const src = new URLSearchParams(window.location.search).get("src") ?? DEFAULT_SRC;
-    let cancelled = false;
-    fetch(src)
-      .then((r) => {
-        if (!r.ok) throw new Error(`${src}: HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((d) => !cancelled && setMatch(checkMatch(d)))
-      .catch((e: Error) => !cancelled && setError(e.message));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const load = useCallback((file: File) => {
-    file
-      .text()
-      .then((txt) => {
-        setMatch(checkMatch(JSON.parse(txt)));
-        setError(null);
-      })
-      .catch((e: Error) => setError(`${file.name}: ${e.message}`));
-  }, []);
-
-  return { match, error, load };
-}
-
 export default function ReplayViewer() {
-  const { match, error, load } = useMatch();
+  const { match, error, load } = useMatch(DEFAULT_SRC);
   if (error) {
     return <Centered>Could not load match: {error}</Centered>;
   }

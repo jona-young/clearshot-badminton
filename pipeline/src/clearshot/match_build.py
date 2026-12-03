@@ -7,7 +7,9 @@ In order:
                  shot's flight fitted to the dots from its hit to the next, which gives its
                  speed, peak height, net height and landing (or where it would have landed).
                  A hit whose dots fit no flight is kept without one. The rally winner is the
-                 team that serves next.
+                 team that serves next. Each flight's start and end are pulled toward the
+                 who-hit pick's feet. Then every shot but the serve gets a shot type from the
+                 shot type model (shot_type.py), when weights/shot_type.pt exists.
   The old way (finder="shot_finder", kept for made-up clips with no players or video):
   2. hits        grow 3D flights along the shuttle track; where one stops fitting, there
                  was a hit; each flight's start is pulled toward the detected player
@@ -46,8 +48,6 @@ from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
 from clearshot.shot_finder import (
     MIN_DOTS,
-    MIN_KEEP,
-    RMSE_PX,
     HitterAt,
     PlayersMoved,
     Side,
@@ -56,8 +56,16 @@ from clearshot.shot_finder import (
     rally_winners,
     side_of,
 )
+from clearshot.shot_type import MODEL as SHOT_TYPE_MODEL
+from clearshot.shot_type import MODEL_INFO as SHOT_TYPE_INFO
+from clearshot.shot_type import HitIn, ShotTypeModel
+from clearshot.shot_type import numbers as shot_numbers
 
 HALF_LEN = COURT_LENGTH_M / 2
+# A hit's flight is kept when it is on average this close to its dots (pixels). Looser than the
+# shot finder's RMSE_PX and with no limit on dropped dots: the shot type model scored 82% with
+# these flights against 80% with the shot finder's rule (bench/shot_train.py, 2026-12-02).
+FLIGHT_RMSE_PX = 8.0
 HALF_W = {"singles": 2.59, "doubles": COURT_WIDTH_M / 2}
 MODELS = [
     {"name": "TrackNetV3 + InpaintNet", "weights": "TrackNet_best.pt", "license": "MIT"},
@@ -243,22 +251,36 @@ def rallies_by_shot_finder(doc, cam, x, y, vis, fmt: str, live) -> list[dict]:
     return rallies_out
 
 
-def _fit_after(cam, x, y, vis, fps, frame: int, near: bool, until: int, last: bool, hitter_at):
-    """The flight from a hit at `frame` fitted to the dots up to the next hit (`until`), its
-    start pulled toward the hitter's feet and, unless it is the rally's last shot, its last
-    dot toward the next hitter's. None when the dots don't make one flight well enough."""
-    idx = np.arange(frame, until + (1 if last else 0))
+def _fit_after(
+    cam, x, y, vis, fps, frame: int, near: bool, until: int, last: bool, hitter_at,
+    foot=None, next_foot=None,
+):  # fmt: skip
+    """The flight from a hit at `frame` fitted to the dots between it and the next hit
+    (`until`), its start pulled toward the hitter's feet and, unless it is the rally's last
+    shot, its last dot toward the next hitter's. The feet are the who-hit pick's (`foot`,
+    `next_foot`, from hit_names); without a pick, the player on that side whose widened box is
+    closest to the shuttle (hitter_at). -> (fit, seconds from the hit to the last dot used, the
+    hitter's feet); the fit is None when the dots don't make one flight well enough."""
+    idx = np.arange(frame + 1, until)  # not the hit frames: the shuttle is on the racket there
     idx = idx[vis[idx]]
     if len(idx) < MIN_DOTS:
-        return None
+        return None, 0.0, None if foot is None else float(foot[1])
     px = np.c_[x[idx], y[idx]]
     side: Side = "near" if near else "far"
-    start_xy = hitter_at(frame, px[0], side)
-    end_xy = None if last else hitter_at(until, px[-1], other_side(side))
+    start_xy = np.asarray(foot, float) if foot is not None else hitter_at(frame, px[0], side)
+    end_xy = None
+    if not last:
+        end_xy = (
+            np.asarray(next_foot, float)
+            if next_foot is not None
+            else hitter_at(until, px[-1], other_side(side))
+        )
     fit, keep = fit_shot_robust(cam, (idx - frame) / fps, px, start_xy=start_xy, end_xy=end_xy)
-    if fit is None or keep.mean() < MIN_KEEP or fit.rmse_px > RMSE_PX:
-        return None
-    return fit
+    t_last = float((idx[-1] - frame) / fps)
+    feet_y = None if start_xy is None else float(start_xy[1])
+    if fit is None or fit.rmse_px > FLIGHT_RMSE_PX:
+        return None, t_last, feet_y
+    return fit, t_last, feet_y
 
 
 def _team(player_id: str) -> str:
@@ -273,7 +295,7 @@ def rallies_by_hits(doc, cam, x, y, vis, fmt: str, uneven: bool) -> list[dict]:
     model. The rally winner is the team that serves next; for the last rally, from where its
     last shot lands."""
     from clearshot.hit_names import hit_names
-    from clearshot.weights import REPO_ROOT
+    from clearshot.weights import REPO_ROOT, weights_dir
 
     if fmt != "doubles":
         raise SystemExit("the hit finder names doubles players only (use finder='shot_finder')")
@@ -283,13 +305,17 @@ def rallies_by_hits(doc, cam, x, y, vis, fmt: str, uneven: bool) -> list[dict]:
     video = video if video.is_absolute() else REPO_ROOT / video
     hitter_at = hitter_lookup(doc["poses"])
     rallies_out: list[dict] = []
+    typed: list[tuple[dict, HitIn]] = []  # every shot but the serve, for the shot type model
     for rally in hit_names(doc, video, uneven):
         shots_out = []
         for j, h in enumerate(rally.hits):
             last = j == len(rally.hits) - 1
             until = rally.end_frame if last else rally.hits[j + 1].frame
             until = int(min(max(until, h.frame + 1), n - 1))
-            fit = _fit_after(cam, x, y, vis, fps, h.frame, h.near, until, last, hitter_at)
+            nxt = None if last else rally.hits[j + 1].foot_m
+            fit, t_last, feet_y = _fit_after(
+                cam, x, y, vis, fps, h.frame, h.near, until, last, hitter_at, h.foot_m, nxt
+            )
             if h.player is not None:
                 who = f"p{h.player}"
             elif fit is not None:
@@ -304,6 +330,11 @@ def rallies_by_hits(doc, cam, x, y, vis, fmt: str, uneven: bool) -> list[dict]:
             }
             if j == 0:
                 shot["shot_type"] = "serve"
+            else:
+                typed.append((shot, HitIn(
+                    h.frame, h.near, until, last, fit, t_last, feet_y, h.box,
+                    None if last else rally.hits[j + 1].box,
+                )))  # fmt: skip
             end_frame = until
             if fit is not None:
                 flight = fit.flight()
@@ -346,6 +377,12 @@ def rallies_by_hits(doc, cam, x, y, vis, fmt: str, uneven: bool) -> list[dict]:
                     "shots": shots_out,
                 }
             )
+    model_path = weights_dir() / SHOT_TYPE_MODEL
+    if typed and model_path.exists():
+        court = CourtPlane.from_dict(doc["court"])
+        xs = shot_numbers(doc, video, court, [hi for _, hi in typed], x, y, vis)
+        for (shot, _), t in zip(typed, ShotTypeModel.load(model_path).predict(xs), strict=True):
+            shot["shot_type"] = t
     for k, ro in enumerate(rallies_out):  # the team that serves next won the rally
         if k + 1 < len(rallies_out):
             ro["winner_team"] = _team(rallies_out[k + 1]["shots"][0]["hitter_id"])
@@ -385,6 +422,10 @@ def build_match(
         rallies_out = rallies_by_hits(doc, cam, x, y, vis, fmt, uneven)
     else:
         rallies_out = rallies_by_shot_finder(doc, cam, x, y, vis, fmt, live)
+
+    typed_any = any(
+        sh.get("shot_type") not in (None, "serve") for ro in rallies_out for sh in ro["shots"]
+    )
 
     # 7. output
     conf = np.nan_to_num(track.conf, nan=0.3)
@@ -431,7 +472,8 @@ def build_match(
             "models": MODELS
             + ([PICKER_INFO] if picked else [])
             + ([MODEL_INFO] if live is not None else [])
-            + (HIT_MODELS if finder == "hits" else []),
+            + (HIT_MODELS if finder == "hits" else [])
+            + (SHOT_TYPE_INFO if typed_any else []),
         },
     }
     Match.model_validate(match)  # fail here, not in the viewer

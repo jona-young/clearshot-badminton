@@ -51,6 +51,13 @@ ARCHIVES: dict[str, WeightArchive] = {
             sha256="f7fbb6c5c11a1bb70f3d445e4ddec5d144ea89ad5649c081ef976f9b24a0b741",
             members={"end2end.onnx": "model.onnx"},
         ),
+        WeightArchive(
+            # 26 body points (body7 + toes, heels): the shot type model reads the toes.
+            name="rtmpose_m_halpe26",
+            url="https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-body7_pt-body7-halpe26_700e-256x192-4d3e73dd_20230605.zip",
+            sha256="55b81170e236040b59fc792ad0a8315301ac4c079a3bdb1095d838aad3088d18",
+            members={"end2end.onnx": "model.onnx"},
+        ),
     ]
 }
 

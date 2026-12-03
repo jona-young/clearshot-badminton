@@ -82,6 +82,8 @@ class Hit:
     rally: int  # index into the rallies
     player: int | None = None  # name 1-4, None if no player could be picked
     number: int | None = None  # the follower's number of the picked player
+    foot_m: list[float] | None = None  # the picked player's feet (court m) at the hit
+    box: tuple[int, list] | None = None  # the picked player's (body-point frame, box) at the hit
 
 
 @dataclass
@@ -291,6 +293,19 @@ class Look:
         return self.memo[key]
 
 
+def hitter_foot(poses, tracks, pf, number: int, f: int) -> list[float] | None:
+    """Where the picked hitter stands (court m, x and y) on the body-point frame nearest f, or
+    just around it; None if they aren't on any of those frames."""
+    i0 = int(np.argmin(np.abs(pf - f)))
+    for d in sorted(range(-3, 4), key=abs):
+        i = i0 + d
+        if 0 <= i < len(poses):
+            j = next((j for j, k in tracks[i].items() if k == number), None)
+            if j is not None and poses[i]["people"][j].get("foot_m"):
+                return [float(v) for v in poses[i]["people"][j]["foot_m"][:2]]
+    return None
+
+
 def hitter_boxes(poses, tracks, pf, number: int, f: int) -> list[tuple[int, list]]:
     """(frame, box) of the picked hitter around frame f: their box on the body-point frame
     nearest f (or just around it), then the boxes overlapping it most on the frames either
@@ -431,6 +446,8 @@ def hit_names(
             with torch.no_grad():
                 k = int(who(torch.from_numpy(pair[None]).to(device))[0].argmax())
             h.number = cands[k]
+            h.foot_m = hitter_foot(poses, t, pf, h.number, h.frame)
+            h.box = (hitter_boxes(poses, t, pf, h.number, h.frame) or [None])[0]
             h.player = stretches.name_at(sts, poses, h.rally, h.number, h.frame)
             if h.player is None:  # no stretch holds them: their team's name closer by clues
                 g = named[h.rally].get(h.number)

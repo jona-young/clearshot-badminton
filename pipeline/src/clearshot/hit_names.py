@@ -43,7 +43,8 @@ from clearshot.serve_rules import apply_rules
 from clearshot.shot_finder import LIVE_AFTER_S, LIVE_BEFORE_S, LIVE_CUTOFF
 from clearshot.weights import weights_dir
 
-HIT_DETECTORS = [f"hit_detect_nomoments_s{s}.pt" for s in range(5)]
+# trained with the dot flag "seen by the tracker or made up" working (older weights saw it always 0)
+HIT_DETECTORS = [f"hit_seen_s{s}.pt" for s in range(5)]
 HIT_CUTOFF = 0.4  # the panel's averaged hit score must reach this
 MIN_GAP_S = 0.25  # hits are never closer than ~0.28 s
 # A rally carries on while the next hit comes within this long. Labelled BR01-13 (3,383 gaps

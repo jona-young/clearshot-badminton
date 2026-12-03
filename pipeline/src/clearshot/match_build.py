@@ -243,18 +243,29 @@ def rallies_by_shot_finder(doc, cam, x, y, vis, fmt: str, live) -> list[dict]:
     return rallies_out
 
 
-def _fit_after(cam, x, y, vis, fps, frame: int, near: bool, until: int, last: bool, hitter_at):
+def _fit_after(
+    cam, x, y, vis, fps, frame: int, near: bool, until: int, last: bool, hitter_at,
+    foot=None, next_foot=None,
+):  # fmt: skip
     """The flight from a hit at `frame` fitted to the dots up to the next hit (`until`), its
     start pulled toward the hitter's feet and, unless it is the rally's last shot, its last
-    dot toward the next hitter's. None when the dots don't make one flight well enough."""
+    dot toward the next hitter's. The feet are the who-hit pick's (`foot`, `next_foot`, from
+    hit_names); without a pick, the player on that side whose widened box is closest to the
+    shuttle (hitter_at). None when the dots don't make one flight well enough."""
     idx = np.arange(frame, until + (1 if last else 0))
     idx = idx[vis[idx]]
     if len(idx) < MIN_DOTS:
         return None
     px = np.c_[x[idx], y[idx]]
     side: Side = "near" if near else "far"
-    start_xy = hitter_at(frame, px[0], side)
-    end_xy = None if last else hitter_at(until, px[-1], other_side(side))
+    start_xy = np.asarray(foot, float) if foot is not None else hitter_at(frame, px[0], side)
+    end_xy = None
+    if not last:
+        end_xy = (
+            np.asarray(next_foot, float)
+            if next_foot is not None
+            else hitter_at(until, px[-1], other_side(side))
+        )
     fit, keep = fit_shot_robust(cam, (idx - frame) / fps, px, start_xy=start_xy, end_xy=end_xy)
     if fit is None or keep.mean() < MIN_KEEP or fit.rmse_px > RMSE_PX:
         return None
@@ -289,7 +300,10 @@ def rallies_by_hits(doc, cam, x, y, vis, fmt: str, uneven: bool) -> list[dict]:
             last = j == len(rally.hits) - 1
             until = rally.end_frame if last else rally.hits[j + 1].frame
             until = int(min(max(until, h.frame + 1), n - 1))
-            fit = _fit_after(cam, x, y, vis, fps, h.frame, h.near, until, last, hitter_at)
+            nxt = None if last else rally.hits[j + 1].foot_m
+            fit = _fit_after(
+                cam, x, y, vis, fps, h.frame, h.near, until, last, hitter_at, h.foot_m, nxt
+            )
             if h.player is not None:
                 who = f"p{h.player}"
             elif fit is not None:

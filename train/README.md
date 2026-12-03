@@ -49,6 +49,78 @@ The code's own hits are shown as drafts, so most hits only need checking.
    It rewrites `labels/BR01.json` with every hit (the serves stay as they are).
 4. Commit `train/labels/BR01.json` and `train/labels/wip/hits/BR01.json`.
 
+## Labelling shot types (for the shot type model)
+
+Per hit, one key says what kind of shot it is and one says forehand or backhand. Needs every
+hit labelled (above); about 4 s per hit, ~20-25 min per match.
+
+    uv run --project pipeline python bench/shot_label.py BR01
+
+It loops each hit slowed down, from just before the racket meets the shuttle until the next
+hit, with a red border on the hit itself. The type is the shot the player is trying to hit, not
+what came before it (a drive in reply to a smash is a drive). Type keys: **c** clear, **d** drop,
+**s** smash, **n** net shot, **r** drive, **l** lift, **p** push, **b** block, **k** net kill,
+**u** unsure. Hand keys: **f** forehand, **h** backhand, **x** can't tell (the side of the body
+the racket meets the shuttle on). Hold a key to see its name big at the top of the video; let
+go to save it. The top left of the video shows the rally, hit, hitter, and the type and hand so
+far (yellow until both are in); the top right shows what the previous hit got. A hit moves on
+once it has both. The serve is filled in as a backhand serve and
+skipped; press **f** or **x** on it only to change the hand. **,** / **.** move
+between hits, **Backspace** clears a hit's type and hand. Saved to
+`train/labels/shots/<match>.json`; `--count` shows how many of each type and hand. Commit that
+file.
+
+Bench clips work the same way (`bench/shot_label.py 001`) and save to
+`bench/labels/shots/<clip>.json`. Never train on these: they are the test.
+
+**Label the shot the player is trying to hit** (rule changed 2026-11-30; BR01 and BR02 were
+mostly labelled this way already). Read it from the swing, the body and where they stand; where
+those don't settle it, the flight decides. A mishit is the shot it was meant to be: a drive that
+floats up is still a drive, a block that goes into the net is still a block.
+
+**Borderline cases.** Where the hitter stands = the middle between their feet at the hit. Front =
+between the net and the short service line (the line you can see, about 2 m from the net); the
+rest of their half is the middle and the back. Standing on the short service line counts as front.
+
+- High: racket meets the shuttle above the head after a full overhead swing = clear; at head
+  height or below = lift. Where the player stands doesn't matter for these two.
+- Soft, not overhead (rule 2026-11-30 evening): where the hitter stands and where the shuttle
+  lands decide; the swing doesn't. "Short" = lands before the other side's short service line.
+  Front + short = net shot. Front + past it = push. Middle/back + short = block. Middle/back +
+  past it = drive. A soft shot after a full overhead swing that lands short = drop, from anywhere.
+- Net kill (rule 2026-12-02): from the front, hit downwards from above the net with a short tap
+  or punch = net kill, fast or soft, wherever it lands. A full overhead swing going down at the
+  net = smash, not net kill.
+- Fast and downwards from the middle or back, or after a full overhead swing from anywhere = smash. Fast drop or
+  smash: by the swing; if the swing doesn't tell, one that lands
+  within about a step past the service line is a drop, well into mid-court a smash.
+- Drive or smash (rule changed 2026-12-01 night): hit overhead AND going down, even slightly =
+  smash. Overhead but flat (not going down at all, e.g. a short player's full overhead swing)
+  = drive. Anything else fast (flat, or hit at the shoulder or lower) = drive.
+- Push or drive: from the middle or back, a flat shot is always a drive, however soft. From the
+  front, flat and landing past the short service line: fast = drive, anything slower = push.
+  From the front the shuttle decides, not the swing (rule 2026-12-01): push unless the shuttle
+  is clearly fast, like a fast flat or downward drive. A hard swing alone doesn't make it a
+  drive. A shot that brushes the net = the closest type, usually push.
+- Lift or drive (rule 2026-12-01): the shuttle decides, not the swing. High enough that the
+  receiver can get a full overhead swing on it = lift. Stays flat, at body height or lower, so
+  the receiver can't swing overhead = drive, however low and upward the swing was (a smash
+  defence met at the knee that goes flat and tight to mid-court is a drive). A flat, fast lift
+  that goes to the back, high enough to take overhead = lift.
+- Push or lift (soft, from the front): swinging up to send it high and deep = lift; a flat,
+  guided push, slower than a drive = push. If the swing doesn't tell: the receiver can get under
+  it and smash = lift; it has already dropped too low = push.
+- Judge reach against a player of normal height, not the actual (maybe very tall) opponent.
+- Only what the video shows counts: the swing, the body, where they stand, the flight. Not what
+  you know about this player from other rallies.
+- Hits the net tape (rule 2026-12-01 night): it carries on much as it would have (brushes over,
+  goes across like a drive) = the closest type. It is stopped or turned on its way up = the shot
+  they were trying to hit, read from where they stand and the swing (a low lift from the front
+  that hits the tape = lift). Only if that doesn't tell = **u**.
+- Can't decide in about 3 s, shuttle hidden, or a mishit where you can't tell what was meant = **u**.
+  Don't guess.
+- A flick serve is still a serve.
+
 ## Clicking the server (for telling players apart)
 
 Ties a person in the picture to a name once per rally, so the code's player names can be

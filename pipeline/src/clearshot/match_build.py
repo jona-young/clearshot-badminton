@@ -46,8 +46,6 @@ from clearshot.physics.flight import NET_HEIGHT_POSTS_M
 from clearshot.schema import Match
 from clearshot.shot_finder import (
     MIN_DOTS,
-    MIN_KEEP,
-    RMSE_PX,
     HitterAt,
     PlayersMoved,
     Side,
@@ -58,6 +56,10 @@ from clearshot.shot_finder import (
 )
 
 HALF_LEN = COURT_LENGTH_M / 2
+# A hit's flight is kept when it is on average this close to its dots (pixels). Looser than the
+# shot finder's RMSE_PX and with no limit on dropped dots: the shot type model scored 82% with
+# these flights against 80% with the shot finder's rule (bench/shot_train.py, 2026-12-02).
+FLIGHT_RMSE_PX = 8.0
 HALF_W = {"singles": 2.59, "doubles": COURT_WIDTH_M / 2}
 MODELS = [
     {"name": "TrackNetV3 + InpaintNet", "weights": "TrackNet_best.pt", "license": "MIT"},
@@ -247,12 +249,12 @@ def _fit_after(
     cam, x, y, vis, fps, frame: int, near: bool, until: int, last: bool, hitter_at,
     foot=None, next_foot=None,
 ):  # fmt: skip
-    """The flight from a hit at `frame` fitted to the dots up to the next hit (`until`), its
-    start pulled toward the hitter's feet and, unless it is the rally's last shot, its last
-    dot toward the next hitter's. The feet are the who-hit pick's (`foot`, `next_foot`, from
-    hit_names); without a pick, the player on that side whose widened box is closest to the
-    shuttle (hitter_at). None when the dots don't make one flight well enough."""
-    idx = np.arange(frame, until + (1 if last else 0))
+    """The flight from a hit at `frame` fitted to the dots between it and the next hit
+    (`until`), its start pulled toward the hitter's feet and, unless it is the rally's last
+    shot, its last dot toward the next hitter's. The feet are the who-hit pick's (`foot`,
+    `next_foot`, from hit_names); without a pick, the player on that side whose widened box is
+    closest to the shuttle (hitter_at). None when the dots don't make one flight well enough."""
+    idx = np.arange(frame + 1, until)  # not the hit frames: the shuttle is on the racket there
     idx = idx[vis[idx]]
     if len(idx) < MIN_DOTS:
         return None
@@ -267,7 +269,7 @@ def _fit_after(
             else hitter_at(until, px[-1], other_side(side))
         )
     fit, keep = fit_shot_robust(cam, (idx - frame) / fps, px, start_xy=start_xy, end_xy=end_xy)
-    if fit is None or keep.mean() < MIN_KEEP or fit.rmse_px > RMSE_PX:
+    if fit is None or fit.rmse_px > FLIGHT_RMSE_PX:
         return None
     return fit
 

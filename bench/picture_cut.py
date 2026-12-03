@@ -49,7 +49,7 @@ from hit_detect import MIN_GAP_S, load_match
 from hit_prefill import picker_doc
 from labels import Part, load
 
-PANEL = [ROOT / f"weights/hit_detect_nomoments_s{i}.pt" for i in range(5)]
+PANEL = [ROOT / f"weights/hit_seen_s{i}.pt" for i in range(5)]
 FLAG_CUT = 0.15  # detector score at or above this = a moment to look at
 HALF_S = 0.3  # window: this long before and after the moment
 SAMPLE_HZ = 30.0  # frames per second kept inside the window

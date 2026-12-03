@@ -3,9 +3,9 @@
 Every video is read at STEP_HZ steps per second (30 and 60 fps videos look alike).
 
 Columns (see NAMES):
-  dot     seen (0/1), found by the shuttle model (1) or filled in (0); x, y relative to the
-          court outline in the picture (0..1 inside it); how far it moved since the last step
-          (x, y, same units)
+  dot     seen (0/1), found by the tracker (1) or made up by InpaintNet or the cleaning
+          step (0); x, y relative to the court outline in the picture (0..1 inside it); how
+          far it moved since the last step (x, y, same units)
   players up to 2 on each side of the net (the same choice as the live/dead detector: feet
           inside the court lines plus a margin, the 2 nearest the middle of each half, ordered
           by x). Per slot: present (0/1); feet x, y on the court (metres, scaled); body height
@@ -126,7 +126,7 @@ def _dots(doc: dict, frames: np.ndarray, box) -> tuple[np.ndarray, np.ndarray]:
         if 0 <= i < len(sh["frame"]) and sh["source"][i] != "none" and sh["x_px"][i] is not None:
             px[k] = (sh["x_px"][i], sh["y_px"][i])
             cols[k, 0] = 1.0
-            cols[k, 1] = float(sh["source"][i] == "detected")
+            cols[k, 1] = float(sh["source"][i] == "tracknet")  # seen by the tracker, not made up
             cols[k, 2:4] = ((px[k, 0] - x0) / w, (px[k, 1] - y0) / h)
             if k and cols[k - 1, 0]:
                 cols[k, 4:6] = np.clip(cols[k, 2:4] - cols[k - 1, 2:4], -0.5, 0.5)

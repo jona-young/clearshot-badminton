@@ -18,6 +18,7 @@ without a type.
     uv run --project pipeline python bench/shot_label.py BR01 --compare      # old vs new
     uv run --project pipeline python bench/shot_label.py BR01 --relabel drive,push   # all of them
     uv run --project pipeline python bench/shot_label.py BR01 --relabel drive,push --apply
+    uv run --project pipeline python bench/shot_label.py BR01 --relabel drive,push --frames F
 
 Recheck: label some already-labelled hits again without seeing the old types, to measure how
 often the same person gives the same type twice. 4 in 5 picked hits were labelled block, push,
@@ -29,6 +30,8 @@ which pairs changed.
 Relabel: every hit of the given types again, blind (after a rule change). Saved in
 train/labels/shots/<match>.relabel-<types>.json; --compare shows what changed, --apply writes
 the new types into <match>.json (any type may come out, e.g. a push that is now a block).
+With --frames F (a JSON file {"BR01": [frame, ...], ...}) only those hits of the given types
+come up; saved as <match>.relabel-<types>-picked.json (--compare and --apply take --frames too).
 
 Shot types (the shot the player is trying to hit, not what came before it)
   c  clear      high and deep, to the back of the court
@@ -121,9 +124,14 @@ class ShotWork:
     """Every labelled hit of a match, with the shot types given so far."""
 
     def __init__(
-        self, match: str, recheck: int | None = None, relabel: list[str] | None = None
+        self,
+        match: str,
+        recheck: int | None = None,
+        relabel: list[str] | None = None,
+        only: set[int] | None = None,
     ) -> None:
         self.match = match
+        self.only = only
         hits_path, _, self.path = where(match)
         self.recheck = recheck is not None or relabel is not None
         self.relabel = relabel
@@ -156,7 +164,7 @@ class ShotWork:
     def start_recheck(self, n: int | None) -> None:
         """Keep only the hits picked for a recheck (picked once, then read back), types empty."""
         first = self.path
-        self.path = recheck_path(first, self.match, self.relabel)
+        self.path = recheck_path(first, self.match, self.relabel, self.only is not None)
         if self.path.exists():
             saved = json.loads(self.path.read_text())
             picked = set(saved["frames"])
@@ -166,7 +174,11 @@ class ShotWork:
                 raise SystemExit(f"{self.match}: no shot types to recheck yet ({first})")
             old = {int(f): t for f, t in json.loads(first.read_text())["types"]}
             if self.relabel is not None:
-                picked = {f for f, t in old.items() if t in self.relabel}
+                picked = {
+                    f
+                    for f, t in old.items()
+                    if t in self.relabel and (self.only is None or f in self.only)
+                }
                 n = None
             rng = np.random.default_rng(0)
 
@@ -224,10 +236,14 @@ class ShotWork:
 
 class App:
     def __init__(
-        self, match: str, recheck: int | None = None, relabel: list[str] | None = None
+        self,
+        match: str,
+        recheck: int | None = None,
+        relabel: list[str] | None = None,
+        only: set[int] | None = None,
     ) -> None:
         self.frames = Frames(where(match)[1])
-        self.work = ShotWork(match, recheck, relabel)
+        self.work = ShotWork(match, recheck, relabel, only)
         fps = self.frames.fps
         self.before, self.after_next, self.max_len = (
             round(BEFORE_S * fps),
@@ -520,17 +536,18 @@ def count(match: str) -> None:
             print(f"  {t:12s} {n:4d}  {n / len(w.hits):5.1%}")
 
 
-def recheck_path(first: Path, match: str, relabel: list[str] | None) -> Path:
+def recheck_path(first: Path, match: str, relabel: list[str] | None, picked: bool = False) -> Path:
     if relabel is None:
         return first.with_name(f"{match}.recheck.json")
-    return first.with_name(f"{match}.relabel-{'-'.join(sorted(relabel))}.json")
+    tail = "-picked" if picked else ""
+    return first.with_name(f"{match}.relabel-{'-'.join(sorted(relabel))}{tail}.json")
 
 
-def apply(match: str, relabel: list[str]) -> None:
+def apply(match: str, relabel: list[str], picked: bool = False) -> None:
     """Write a finished relabel's types into the match's shot types file."""
     _, _, path = where(match)
     doc = json.loads(path.read_text())
-    new_doc = json.loads(recheck_path(path, match, relabel).read_text())
+    new_doc = json.loads(recheck_path(path, match, relabel, picked).read_text())
     new = {int(f): t for f, t in new_doc["types"]}
     missing = set(new_doc["frames"]) - set(new)
     if missing:
@@ -543,11 +560,11 @@ def apply(match: str, relabel: list[str]) -> None:
     print(f"{match}: {len(new)} hits written, {changed} changed type")
 
 
-def compare(match: str, relabel: list[str] | None = None) -> None:
+def compare(match: str, relabel: list[str] | None = None, picked: bool = False) -> None:
     """How often the recheck gives the same type as the first labels, and which pairs changed."""
     _, _, path = where(match)
     old = {int(f): t for f, t in json.loads(path.read_text())["types"]}
-    new_path = recheck_path(path, match, relabel)
+    new_path = recheck_path(path, match, relabel, picked)
     if not new_path.exists():
         raise SystemExit(f"{match}: no recheck yet ({new_path.name})")
     new = {int(f): t for f, t in json.loads(new_path.read_text())["types"]}
@@ -584,8 +601,22 @@ def main() -> None:
         help="label every hit of these types again, blind (drive,push)",
     )
     parser.add_argument("--apply", action="store_true", help="write a finished --relabel back")
+    parser.add_argument(
+        "--frames",
+        type=Path,
+        metavar="F",
+        help='with --relabel: only these hits, JSON {"BR01": [frame, ...], ...}',
+    )
     args = parser.parse_args()
     relabel = args.relabel.split(",") if args.relabel else None
+    only = None
+    if args.frames is not None:
+        if relabel is None:
+            raise SystemExit("--frames needs --relabel TYPES")
+        only = {int(f) for f in json.loads(args.frames.read_text()).get(args.match, [])}
+        if not only:
+            raise SystemExit(f"{args.match}: no frames listed in {args.frames}")
+    picked = only is not None
     if relabel and set(relabel) - set(TYPES.values()):
         raise SystemExit(f"unknown types: {sorted(set(relabel) - set(TYPES.values()))}")
     if args.count:
@@ -593,11 +624,11 @@ def main() -> None:
     elif args.apply:
         if relabel is None:
             raise SystemExit("--apply needs --relabel TYPES")
-        apply(args.match, relabel)
+        apply(args.match, relabel, picked)
     elif args.compare:
-        compare(args.match, relabel)
+        compare(args.match, relabel, picked)
     else:
-        App(args.match, args.recheck, relabel).root.mainloop()
+        App(args.match, args.recheck, relabel, only).root.mainloop()
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ draft player is the server's team on the side it served from, the other team on 
 and within a team the server or, for the receiving team, its first player: check the player.
 
     uv run --project pipeline --extra cuda python bench/hit_prefill.py BR09 BR10 BR11 BR12 BR13 \
-        --detect weights/hit_seen_s{0,1,2,3,4}.pt
+        --detect weights/hit_pick64_s{0,1,2,3,4}.pt
 """
 
 from __future__ import annotations

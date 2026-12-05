@@ -44,33 +44,94 @@ v1 turns one fixed-camera video of a badminton match into an interactive 3D cour
 
 ### Pricing strategy
 
-A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Prices aim for a 60% gross margin (the share of each sale left after the cost of running the service), the norm for GPU-heavy products. A 20-minute match costs about $0.49 to process and store for 30 days; see Cost estimates.
+A ladder from free to club plans lets casual players start without commitment while clubs carry most of the revenue. Prices aim for at least a 60% gross margin (the share of each sale left after the cost of running the service), the norm for GPU-heavy products. A 15-minute match costs about $0.41 to process and store for 30 days; see Cost estimates.
 
-Plans are sized in video hours, because processing cost scales with video length. Match counts assume 12-minute matches.
+Plans are sized in video minutes, because processing cost scales with video length. Each upload uses its real length from the monthly minutes: a 20-minute match uses 20 minutes, a 10-minute match uses 10. Match counts are only a guide and assume 15-minute matches.
 
-| Tier | Price (USD) | For | Video hours/month | Matches/month (12 min) | Includes |
-| --- | --- | --- | --- | --- | --- |
-| Free | $0 | Curious players | \~0.4 | 2 | 7-day video, watermarked share links |
-| Pay per match | \~$1.90/match, or 5 for \~$6.25 | Occasional players | Per match, up to 15 min each | Per match | Full replay, 30-day video, credits never expire |
-| Player | \~$16/month or $160/year | Regular players, 1–2 sessions a week | 4 | \~20 | Full stats, progress over time |
-| Heavy Player | \~$40/month or $400/year | Players who film most sessions, 3+ a week | 10 | \~50 | Full stats, progress over time |
-| Club Small | \~$80/month | Small clubs | 20 | \~100 | Unlimited coaches |
-| Club Medium | \~$240/month | Mid-size clubs | 60 | \~300 | Unlimited coaches |
-| Club Large | \~$595/month | Academies, large clubs | 150 | \~750 | Unlimited coaches |
+| Tier | Price (USD) | For | Video minutes/month | Matches/month (15 min) | Price per match | Margin | Includes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Free | $0 | Curious players | 24 | \~1–2 | $0 | – | 7-day video, watermarked share links |
+| Single match | $2.50 | First-time and occasional players | 15 | 1 | $2.50 | 84% | Full replay, 30-day video, credits never expire |
+| 5-pack | $9.00 | Occasional players | 75 | 5 | $1.80 | 77% | Full replay, 30-day video, credits never expire |
+| Light | $6.50/month or $65/year | Players who film a few matches a month | 60 | \~4 | $1.63 | 75% | Full stats, progress over time |
+| Player | $12/month or $120/year | Regular players, 1–2 sessions a week | 120 | \~8 | $1.50 | 73% | Full stats, progress over time |
+| Heavy Player | $22/month or $220/year | Players who film most sessions, 3+ a week | 240 | \~16 | $1.38 | 70% | Full stats, progress over time |
+| Club Small | $105/month | Small clubs | 1,200 | \~80 | $1.31 | 69% | Unlimited coaches |
+| Club Medium | $290/month | Mid-size clubs | 3,600 | \~240 | $1.21 | 66% | Unlimited coaches |
+| Club Large | $660/month | Academies, large clubs | 9,000 | \~600 | $1.10 | 63% | Unlimited coaches |
 
-- **Clubs pay by video hours, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge about $4 per extra hour or prompt an upgrade; never block uploads mid-season.
-- **Sell matches in packs:** Stripe takes 2.9% + $0.30 per payment, which is 19% of a single $1.90 match but under 8% in a 5-pack.
+- **Each step up is cheaper per match:** a monthly plan always beats the 5-pack, and a bigger plan always beats a smaller one. Club Large sits nearest the 60% floor; it could go as low as $1.03 a match.
+- **Cheap to try:** the free tier and the $2.50 single match keep the first try cheap; higher margins sit on the plans regular players choose.
+- **Small plans, not cheap minutes:** monthly prices stay low by giving fewer minutes, not by cutting the price per match. Players who want more move up a tier or buy a pack.
+- **Clubs pay by video minutes, not coaches:** processing cost scales with video length, so coach seats are unlimited. Over the limit, charge for extra minutes or prompt an upgrade; never block uploads mid-season.
+- **Sell matches in packs:** Stripe takes 2.9% + $0.30 per payment, which is 15% of a $2.50 single match but 6% of a $9 5-pack.
+- **Plan minutes expire, pack credits don't:** a player can subscribe for one month and cancel; that is fine at 73% margin. Plans keep people through progress over time, stored videos and full stats, and through the yearly price (2 months free).
+- **Refund window:** 7 days on monthly plans, 14 days on yearly plans. Card disputes through the bank stay possible for about 120 days regardless.
 - **One upload, four players:** in doubles, one person pays and all four get the replay, which is the main growth loop.
 - **Club perk:** members of a paying club get Player access free or discounted.
-- **Sell on the web, not through iOS in-app purchases:** Apple's 15–30% cut would erase the Player tier's margin.
+- **Sell on the web, not through iOS in-app purchases:** Apple's 15–30% cut would erase much of the Player tier's margin.
 - **Retention:** raw video is deleted after 30 days on base plans (longer archives on higher tiers). With consent in the terms, a curated set of hard-case clips is kept for training, and match JSON (trajectories, pose) is kept forever.
-- **Positioning:** competitors charge $4–8/month for 2D stats; pay-per-match undercuts them for casual players, and the 3D replay has to justify $16 for regulars, more than twice what 2D apps charge.
 
-**Rewards and carryover (rough ideas to work through):** the goal is that customers never lose time they paid for and are rewarded for staying and bringing friends. Rewards are paid in video hours: an hour is worth about $4 to the customer but costs about $1.47 to process, and nothing until it is used.
+**Competitors (read 2026-12-05 from vendor pages; confirm before launch)**
 
-- [ ] **Carryover hours:** unused hours roll over for one month, up to one month's worth. Example: a Player who uses 1 of 4 hours in March has 7 hours in April. The cap stops someone saving 40 hours and using them all at once.
-- [ ] **Referral credits:** the referrer earns hours worth a share of what the referred friend pays, for as long as the friend stays. Example: at 10%, a friend on Player ($16) earns the referrer about 0.4 hours a month, about 2 matches.
-- [ ] **Points on every bill:** each bill gives points back as hours, like Public Mobile's rewards. Example: at 5%, a Heavy Player ($40) gets about 0.5 hours a month, about 2–3 matches. Rewards loyal customers but doesn't bring in new ones.
+| App and plan | Price | Included | Per 15-min match | Notes |
+| --- | --- | --- | --- | --- |
+| Clearshot Player | $12/month | 120 min | $1.50 | 3D replay, doubles |
+| LynseeAI Player | $18/month ($25 regular) | 90 min | $3.00 ($4.17) | Singles only; extra minutes $0.50 each |
+| LynseeAI Pro | $34/month ($45 regular) | 180 min | $2.83 ($3.75) | 3D replay; singles only |
+| Get Good At Badminton Pro | $28/month or $280/year | \~75 min a month | $5.60 | Doubles; shot tagging, no shuttle path |
+| BadmintonIQ Coach | $29/month | 25 matches | \~$1.16 | Waitlist only; match length not stated |
+| Duolian Premium | In-app only | 4 hours a week | Unknown | Rally splitting and match analysis |
+
+- **Positioning:** Clearshot charges half of LynseeAI's price per match or less, with 3D replay and doubles on every plan. LynseeAI's price list is an unpublished draft and may change.
+
+### Rewards, referrals and gifting
+
+The goal is that customers never lose time they paid for, are rewarded for staying, and are rewarded for bringing in players and clubs. Every reward is paid in video minutes, never cash. To turn a dollar reward into minutes, one 15-minute match counts as $1.80 (the 5-pack price). A free match costs about $0.41 to process, and nothing until it is used.
+
+- [ ] **Carryover:** unused plan minutes roll over for one month, up to one month's worth. Example: a Player who uses 40 of 120 minutes in March has 200 minutes in April. The cap stops someone saving months of minutes and using them all at once.
+- [ ] **Points on every bill:** every payment, on any plan or pack, gives 10% back as minutes. Public Mobile's version gave 5% back, cut to 2% in August 2025; at 2% customers would hardly notice.
+
+| Option | Price | 10% back | Matches included | Free matches from points | Total |
+| --- | --- | --- | --- | --- | --- |
+| Single match | $2.50 | $0.25 | 1 | 1 per \~7 bought | \~1.1 |
+| 5-pack | $9.00 | $0.90 | 5 | 1 per 2 packs | 5.5 |
+| Light | $6.50/month | $0.65 | \~4 | 1 every \~3 months | \~4.4 a month |
+| Player | $12/month | $1.20 | \~8 | 1 every \~6 weeks | \~8.7 a month |
+| Heavy Player | $22/month | $2.20 | \~16 | \~1 a month | \~17.2 a month |
+| Club Small | $105/month | $10.50 | \~80 | \~6 a month | \~86 a month |
+| Club Medium | $290/month | $29 | \~240 | \~16 a month | \~256 a month |
+| Club Large | $660/month | $66 | \~600 | \~37 a month | \~637 a month |
+
+- [ ] **Referrals, one rule for everyone:** whoever refers a new customer, player or club, earns 10% of that customer's bills as minutes, for as long as they stay. Both sides gain: the new customer gets one free match on joining.
+
+| Referred customer | Referrer earns each month | Free matches a month | First year |
+| --- | --- | --- | --- |
+| Light | $0.65 | \~0.4 | $78 of bills, $7.80 to referrer |
+| Player | $1.20 | \~0.7 | $144 of bills, $14.40 to referrer |
+| Heavy Player | $2.20 | \~1.2 | $264 of bills, $26.40 to referrer |
+| Club Small | $10.50 | \~6 | $1,260 of bills, $126 to referrer |
+| Club Medium | $29 | \~16 | $3,480 of bills, $348 to referrer |
+| Club Large | $66 | \~37 | $7,920 of bills, $792 to referrer |
+
+- [ ] **Gifting:** any customer can gift earned or paid minutes to anyone, new or existing, at full value. Gifts go in whole 15-minute matches, up to 20 matches a month. Normal use never reaches the cap; it stops minutes being sold for cash or funnelled into one account. A player who refers a large club earns more than they can use, and gifting lets them pass it on to teammates.
+- [ ] **No new-users-only rewards:** existing customers earn and receive the same rewards as new ones.
+
+**Abuse controls**
+
+- [ ] **Hold until paid twice:** referral rewards start after the referred customer's second payment, which is past the refund window and catches most fake sign-ups.
+- [ ] **Take back on refund:** if a payment is refunded or disputed, the minutes it earned are removed. Minutes have no cash value and are never refunded.
+- [ ] **No self-referrals:** a referral is refused when the new customer pays with the same card as the referrer. Stripe can tell when the same card is used on two accounts.
+- [ ] **Credit ledger:** every minute added or spent is one row in a ledger (a record of every change, never edited, only added to), so the balance always adds up and every reward can be traced to the payment that earned it.
+- [ ] **Each payment counted once:** Stripe can send the same payment notice more than once. The ledger keys each reward to the Stripe payment id, so a repeat notice adds nothing (idempotency: doing the same action twice has the same effect as once).
+- [ ] **Logs and alerts:** flag patterns such as many accounts gifting to one account, or a referrer whose referrals all cancel after two payments.
+- [ ] **No yearly referral cap:** a referrer earns only 10% of real payments, so a fake referral costs more than it earns, and a cap would stop the best referrers (such as coaches) while a second account gets around it. Instead, anyone past about 20 referrals in a year gets a manual check.
+
+**Open questions**
+
+- [ ] Whether minutes that are earned but never used should expire, for example after 2 years.
+- [ ] Whether the 20-matches-a-month gifting cap should rise for someone who earns more than that from a club referral.
+- [ ] Tools to run it: Rewardful or FirstPromoter track referrals on top of Stripe; or build the ledger in Supabase.
 
 ## System architecture
 
@@ -164,7 +225,7 @@ Measured on the RTX 4070 (BR10, BR11, 2026-11-25), the pipeline takes 3.3× the 
 | Video hour | \~$1.47 | \~$4.00 |
 
 - **Why two machines:** running everything on one GPU machine (as on the local desktop) means paying GPU prices for 45 minutes of CPU-only work. That would raise a 20-minute match to \~$0.84 and a video hour to \~$2.51.
-- **Break-even:** fixed bills are about $80/month. Each 20-minute match sold in a 5-pack leaves about $1.07 after its own costs, so about 75 paid matches a month cover the bills. Each free player using both free matches costs about $0.66/month.
+- **Break-even:** fixed bills are about $80/month. Each 15-minute match sold in a $9 5-pack leaves about $1.28 after processing and Stripe, so about 63 paid matches a month cover the bills. Each free player using both free matches costs about $0.66/month.
 
 At 100 clubs on Club Small with about 30 twenty-minute matches each (10 video hours), revenue is about $8,000/month against roughly $1,350 in costs.
 
